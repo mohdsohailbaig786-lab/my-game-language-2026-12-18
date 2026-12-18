@@ -1,0 +1,121 @@
+// Dodge: ulkaen upar se neeche girti hain. Teer keys ya ungli khinch kar jahaaz chalao.
+// Jo ulka jahaaz ke paas se nikal jaye us par ek point. Ulka jahaaz se takraye to khel khatam.
+// Enter dabao ya touch karo to dobara khelo.
+
+rakho parda = "shuru"
+rakho jahazX = 144
+rakho jahazY = 360
+rakho ulkaX = newList()
+rakho ulkaY = newList()
+rakho akhriPaida = 0
+rakho score = 0
+rakho raftaar = 3
+
+kaam khelShuru() {
+  parda = "khel"
+  jahazX = 144
+  ulkaX = newList()
+  ulkaY = newList()
+  akhriPaida = frameCount()
+  score = 0
+  raftaar = 3
+}
+
+kaam khelKhatam() {
+  parda = "khatam"
+  saveBest(score)
+  shake(6)
+}
+
+// Har 45 frame mein ek nayi ulka. Score badhne par gap kam hota hai, par 20 se kam nahi hota.
+kaam paida() {
+  rakho gap = 45 - score * 2
+  agar gap < 20 {
+    gap = 20
+  }
+  agar frameCount() - akhriPaida >= gap {
+    akhriPaida = frameCount()
+    push(ulkaX, randInt(0, 304))
+    push(ulkaY, -16)
+  }
+}
+
+// Sab ulkaon ko neeche girao. Lists dobara bante hain, sirf wahi ulkaen rakhte hain jo abhi screen par hain.
+kaam girao() {
+  raftaar = 3 + score / 5
+  rakho rakhX = newList()
+  rakho rakhY = newList()
+  dohrao i mein range(0, size(ulkaX)) {
+    rakho x = at(ulkaX, i)
+    rakho y = at(ulkaY, i) + raftaar
+    agar hit(jahazX, jahazY, 32, 16, x, y, 16, 16) {
+      khelKhatam()
+    } warna agar y > 400 {
+      score = score + 1
+    } warna {
+      push(rakhX, x)
+      push(rakhY, y)
+    }
+  }
+  ulkaX = rakhX
+  ulkaY = rakhY
+}
+
+kaam jahazChalao() {
+  agar keyDown("ArrowLeft") {
+    jahazX = jahazX - 5
+  }
+  agar keyDown("ArrowRight") {
+    jahazX = jahazX + 5
+  }
+  agar pointerDown() {
+    jahazX = pointerX() - 16
+  }
+  agar jahazX < 0 {
+    jahazX = 0
+  }
+  agar jahazX > 288 {
+    jahazX = 288
+  }
+}
+
+kaam shuruKaro() {
+  agar parda != "khel" {
+    khelShuru()
+  }
+}
+
+kaam draw() {
+  clear("#0f172a")
+  agar parda == "shuru" {
+    text("Dodge", 112, 150, "white")
+    text("Teer keys ya ungli se chalao", 24, 190, "white")
+    text("Enter ya touch se shuru karo", 24, 215, "white")
+  } warna {
+    dohrao i mein range(0, size(ulkaX)) {
+      rect(at(ulkaX, i), at(ulkaY, i), 16, 16, "#f87171")
+    }
+    rect(jahazX, jahazY, 32, 16, "#4ade80")
+    text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
+    agar parda == "khatam" {
+      text("Khel khatam. Enter dabao", 12, 215, "white")
+    }
+  }
+}
+
+jab key "Enter" {
+  shuruKaro()
+}
+
+jab touch {
+  shuruKaro()
+}
+
+har frame {
+  agar parda == "khel" {
+    jahazChalao()
+    paida()
+    girao()
+  }
+  draw()
+}

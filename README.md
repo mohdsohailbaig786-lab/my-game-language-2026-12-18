@@ -24,6 +24,8 @@ every frame {
 - `examples/catch.mg`: tokri se girti bindiyan pakro. Teen chhootein to khel khatam.
 - `examples/ur/catch.mgur`: wahi catch game, Roman Urdu keywords mein.
 - `examples/ur/snake.mgur`: wahi snake game, Roman Urdu keywords aur naamon mein.
+- `examples/dodge.mg`: ulkaen upar se girti hain, jahaaz ko bachana hai. Title, khel aur khatam screens hain. `for` loop, `range`, `frameCount` aur saved best score ka istemal hai.
+- `examples/ur/dodge.mgur`: wahi dodge game, Roman Urdu mein.
 
 ## Kaise chalayein
 
@@ -39,9 +41,9 @@ Mirza ke saath keyword badalne ke liye `src/keywords.js` dekhein. Naam badalne k
 
 ## Kya ban chuka hai aur kya nahi
 
-Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), record aur replay, aur do dialects.
+Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), `for` loop aur `range`, `frameCount`, record aur replay, aur do dialects.
 
-Abhi nahi hai: JavaScript mein compile karne wala backend, particles, timers, scenes, asli browser ya phone par test, frame rate ka measurement, GitHub Pages par live playground. Tafseeli list `docs/ROADMAP.md` mein hai.
+Abhi nahi hai: JavaScript mein compile karne wala backend, particles, scenes, asli browser ya phone par test, frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
 
 ## Docs
 

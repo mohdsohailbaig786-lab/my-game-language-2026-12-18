@@ -2,6 +2,8 @@
 import { runAll } from './harness.js';
 import './lang.test.js';
 import './game.test.js';
+import './loops.test.js';
+import './dodge.test.js';
 import './snake.test.js';
 
 const failed = await runAll();

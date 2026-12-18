@@ -25,7 +25,13 @@ Rang text mein dein, jaise `"#38bdf8"` ya `"white"`.
 - `rand()`: 0 se kam aur 1 se kam ka number. `randInt(lo, hi)`: dono shaamil.
 - `ease(a, b, t)`: a se b tak smooth move, t 0 se 1 tak.
 - `newList()`, `push(list, v)`, `at(list, i)`, `setAt(list, i, v)`, `size(list)`, `removeLast(list)`
+- `range(from, to)`: numbers ki list, `from` se `to` tak (`to` shaamil nahi). `range(1, 4)` ka matlab 1, 2, 3. Ek baar mein 100000 se zyada numbers nahi bante. Ise `dohrao` loop ke saath use karein.
+- `frameCount()`: game shuru hone se ab tak chale frames ki ginti. Timer ke liye use hota hai, jaise `if frameCount() - last >= 45 { }`.
 - `print(value)`: output ki line.
+
+## Screens (ek pattern)
+
+Mirza mein alag screens ka built-in feature nahi hai. Ek variable `screen` rakhein, jiski value `"title"`, `"play"` ya `"over"` ho. `every frame` mein game sirf tab chalayein jab `screen == "play"` ho, aur draw ko screen ke hisab se badlein. Poori misaal `examples/dodge.mg` mein hai, aur Roman Urdu mein `examples/ur/dodge.mgur` mein.
 
 ## Sound, save, shake
 

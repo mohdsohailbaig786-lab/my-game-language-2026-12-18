@@ -6,6 +6,7 @@
 - `naam = value`: purani variable ko nayi value dena.
 - `if shart { ... } else if shart { ... } else { ... }`
 - `while shart { ... }`
+- `for naam in list { ... }`: list ke har item par ek baar chalta hai, aur `naam` us item ki value hoti hai. Roman Urdu mein `dohrao naam mein list { ... }`. Loop ka `naam` sirf loop ke andar chalta hai, loop ke baad nahi milta. Loop har round mein list ki length dekhta hai, to loop ke andar us hi list mein `push` na karein. Nayi list banayein, jaise `examples/dodge.mg` mein.
 - `fn naam(a, b) { ... }`: sirf file ke top par. `return value` se value wapas milti hai.
 - `when start { ... }`, `when key "Enter" { ... }`, `when touch { ... }`, `every frame { ... }`: game ke events.
 - Ek line par sirf function call akela ho sakta hai, jaise `print(1)`.
@@ -30,7 +31,7 @@ Shart mein sirf yes/no chalta hai. `if 5 { }` ek friendly error deta hai.
 ## Dialects
 
 - English: `.mg`
-- Roman Urdu: `.mgur`. Keywords: `rakho` (let), `kaam` (fn), `agar` (if), `warna` (else), `jabtak` (while), `wapas` (return), `sach`, `jhoot`, `aur`, `ya`, `nahi`, `jab` (when), `har` (every), `shuru` (start). `likho` print ka dusra naam hai. Game functions ke naam English mein hi rehte hain.
+- Roman Urdu: `.mgur`. Keywords: `rakho` (let), `kaam` (fn), `agar` (if), `warna` (else), `jabtak` (while), `dohrao` (for), `mein` (in), `wapas` (return), `sach`, `jhoot`, `aur`, `ya`, `nahi`, `jab` (when), `har` (every), `shuru` (start). `likho` print ka dusra naam hai. Game functions ke naam English mein hi rehte hain.
 
 ## Errors
 

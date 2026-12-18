@@ -145,6 +145,9 @@ export function compile(prog, res) {
         else E.emit(OP.CONST, konst(undefined));
         E.emit(OP.RET);
         return;
+      case 'Block':
+        genStmts(s.body, E);
+        return;
       case 'ExprStmt':
         genExpr(s.expr, E);
         E.emit(OP.POP);

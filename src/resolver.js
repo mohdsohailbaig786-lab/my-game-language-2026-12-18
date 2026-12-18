@@ -97,6 +97,9 @@ export function resolve(prog, builtins) {
         resolveExpr(s.cond, ctx);
         resolveBlock(s.body, ctx);
         return;
+      case 'Block':
+        resolveBlock(s.body, ctx);
+        return;
       case 'Return':
         if (!ctx.isFn) err('"return" only works inside a fn', s);
         if (s.value) resolveExpr(s.value, ctx);

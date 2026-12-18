@@ -8,6 +8,7 @@ const UNARY_PREC = 7;
 
 export function parse(tokens) {
   let p = 0;
+  let loopCount = 0;
   const cur = () => tokens[p];
   const peekAt = (k) => tokens[Math.min(p + k, tokens.length - 1)];
   const isOp = (v, t = cur()) => t.type === 'op' && t.value === v;
@@ -73,10 +74,41 @@ export function parse(tokens) {
     return node(t, { t: 'Fn', name: nameTok.value, params, body });
   }
 
+  // "for item in list { ... }" is a loop over a list. It is written out as a block with a
+  // hidden list, a hidden index and a while loop, so the rest of the pipeline needs no new parts.
+  // The hidden names have a space in them, so no program can write them.
+  function parseFor() {
+    const t = next();
+    const item = expectId('a name for each item after "for"');
+    if (!isKw('in')) fail(`After "${item.text}" I expected "in". Example: for ${item.text} in list { ... }`);
+    next();
+    const listExpr = parseExpr(0);
+    const body = parseBlock();
+    loopCount++;
+    const listName = `(list ${loopCount})`;
+    const indexName = `(index ${loopCount})`;
+    const at = (props) => node(t, props);
+    const name = (n) => at({ t: 'Var', name: n });
+    const num = (v) => at({ t: 'Num', value: v });
+    const bump = at({ t: 'Assign', name: indexName, value: at({ t: 'Bin', op: '+', left: name(indexName), right: num(1) }) });
+    const pick = at({ t: 'Let', name: item.value, init: at({ t: 'Call', name: 'at', args: [name(listName), name(indexName)] }) });
+    const more = at({
+      t: 'While',
+      cond: at({ t: 'Bin', op: '<', left: name(indexName), right: at({ t: 'Call', name: '_loopSize', args: [name(listName)] }) }),
+      body: [pick, ...body, bump],
+    });
+    return at({
+      t: 'Block',
+      body: [at({ t: 'Let', name: listName, init: listExpr }), at({ t: 'Let', name: indexName, init: num(0) }), more],
+    });
+  }
+
   function parseStmt() {
     const t = cur();
     if (t.type === 'kw') {
       switch (t.value) {
+        case 'for':
+          return parseFor();
         case 'let': {
           next();
           const nameTok = expectId('a name after "let"');

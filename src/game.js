@@ -9,6 +9,7 @@ export const WIDTH = 320;
 export const HEIGHT = 400;
 export const STEP_MS = 1000 / 60;
 const BEST_KEY = 'mirza-best';
+const MAX_RANGE = 100000;
 
 // Small, fast, seeded generator (mulberry32). Same seed gives the same numbers every time.
 export function mulberry32(seed) {
@@ -69,6 +70,21 @@ const DEFS = [
   ['saveBest', 'n', (g, n) => g.saveBest(n)],
   ['ease', 'nnn', (g, a, b, t) => a + (b - a) * (1 - (1 - Math.min(1, Math.max(0, t))) ** 3)],
   ['shake', 'n', (g, amount) => g.shake(amount)],
+  ['range', 'nn', (g, from, to) => {
+    const lo = Math.ceil(from);
+    const hi = Math.ceil(to);
+    if (hi - lo > MAX_RANGE) {
+      throw new MgError(`"range" can make at most ${MAX_RANGE} numbers, but this would make ${hi - lo}`);
+    }
+    const out = [];
+    for (let i = lo; i < hi; i++) out.push(i);
+    return out;
+  }],
+  ['frameCount', '', (g) => g.frames],
+  ['_loopSize', 'a', (g, v) => {
+    if (!Array.isArray(v)) throw new MgError(`The loop after "in" needs a list, but got ${show(v)}`);
+    return v.length;
+  }],
   ['newList', '', () => []],
   ['push', 'la', (g, l, v) => {
     l.push(v);
