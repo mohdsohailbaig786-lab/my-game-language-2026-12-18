@@ -107,3 +107,8 @@ test('hint: "?" says Mirza has no choice operator, and points to if and else', (
   assert.match(errorFor('let a = 1\nlet b = a > 0 ? 1 : 2\n'), /Mirza has no "\?" choice\. Use if and else on separate lines \(line 2, column 15\)/);
   assert.match(errorFor('rakho a = 1\nrakho b = a > 0 ? 1 : 2\n', 'ur'), /"\?" wala chunav Mirza mein nahi hota\. Agar aur warna alag lines par likhein \(line 2, column 17\)/);
 });
+
+test('hint: triple quotes say to write one line of text, with \\n for a new line', () => {
+  assert.match(errorFor('let a = """hi"""\n'), /Mirza has no triple quotes\. Write the text on one line, and use \\n for a new line \(line 1, column 9\)/);
+  assert.match(errorFor('rakho a = """hi"""\n', 'ur'), /Mirza mein teen quote nahi hote\. Text ek line mein likhein, nayi line ke liye \\n likhein \(line 1, column 11\)/);
+});

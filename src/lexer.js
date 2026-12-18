@@ -66,6 +66,9 @@ export function lex(src, dialect = 'en') {
       i = j;
       continue;
     }
+    if (src.startsWith('"""', i)) {
+      throw new MgError({ en: 'Mirza has no triple quotes. Write the text on one line, and use \\n for a new line', ur: 'Mirza mein teen quote nahi hote. Text ek line mein likhein, nayi line ke liye \\n likhein' }, { line, col });
+    }
     if (ch === '"') {
       let j = i + 1;
       let out = '';
