@@ -1,0 +1,20 @@
+// Friendly hints for symbols that other languages use but Mirza does not.
+// Each hint says the Mirza word to use, in English (.mg) and Roman Urdu (.mgur), with the line and column.
+import { test, assert } from './harness.js';
+import { check } from '../src/mirza.js';
+
+function errorFor(src, dialect = 'en') {
+  const res = check(src, { dialect });
+  assert.equal(res.ok, false, 'the program must be refused');
+  return res.errors[0];
+}
+
+test('hint: "&&" tells the reader to write "and" (English and Roman Urdu), with the line and column', () => {
+  const src = 'let a = 1\nif a > 0 && a < 3 { print(a) }\n';
+  assert.match(errorFor(src, 'en'), /Use the word "and" instead of "&" or "&&" \(line 2, column 10\)/);
+  assert.match(errorFor(src.replace(/if/, 'agar').replace(/let/, 'rakho').replace('print', 'likho'), 'ur'), /"aur" likhein \(line 2, column 12\)/);
+});
+
+test('hint: a single "&" gets the same hint', () => {
+  assert.match(errorFor('let a = 1\nlet b = a & 1\n'), /Use the word "and"/);
+});
