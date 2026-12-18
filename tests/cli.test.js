@@ -88,3 +88,13 @@ test('run: --help explains the usage and exits 0', () => {
   assert.equal(run('run.js', ['-h']).status, 0);
   assert.equal(run('run.js', []).status, 2);
 });
+
+test('compile: a missing file gives a friendly message, and --help exits 0', () => {
+  const missing = run('compile.js', ['no-such-game.mg']);
+  assert.equal(missing.status, 2);
+  assert.ok(missing.out.includes('Galti: file nahi mili: no-such-game.mg'), missing.out);
+  assert.ok(!missing.out.includes('    at '), 'no stack trace');
+  const help = run('compile.js', ['--help']);
+  assert.equal(help.status, 0);
+  assert.ok(help.out.includes('Kaise use karein: node bin/compile.js game.mg'), help.out);
+});
