@@ -102,3 +102,8 @@ test('hint: "<>" says to use "!=" for not equal, in both languages', () => {
   assert.match(errorFor('let a = 1\nif a <> 2 { print(a) }\n'), /Mirza has no "<>"\. To say not equal, use "!=" \(line 2, column 6\)/);
   assert.match(errorFor('rakho a = 1\nagar a <> 2 { likho(a) }\n', 'ur'), /"<>" Mirza mein nahi hota\. Barabar na ho to "!=" likhein \(line 2, column 8\)/);
 });
+
+test('hint: "?" says Mirza has no choice operator, and points to if and else', () => {
+  assert.match(errorFor('let a = 1\nlet b = a > 0 ? 1 : 2\n'), /Mirza has no "\?" choice\. Use if and else on separate lines \(line 2, column 15\)/);
+  assert.match(errorFor('rakho a = 1\nrakho b = a > 0 ? 1 : 2\n', 'ur'), /"\?" wala chunav Mirza mein nahi hota\. Agar aur warna alag lines par likhein \(line 2, column 17\)/);
+});
