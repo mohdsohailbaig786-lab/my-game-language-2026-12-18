@@ -105,3 +105,22 @@ test('export: a missing game file gives a friendly message, not a stack trace', 
   assert.ok(res.out.includes('Galti: file nahi mili: no-such-game.mg'), res.out);
   assert.ok(!res.out.includes('    at '), 'no stack trace');
 });
+
+test('portal-check: --help prints how to use it and exits 0', () => {
+  const res = run('portal-check.js', ['--help']);
+  assert.equal(res.status, 0);
+  assert.ok(res.out.includes('Kaise use karein: node bin/portal-check.js game.html'), res.out);
+  const short = run('portal-check.js', ['-h']);
+  assert.equal(short.status, 0);
+});
+
+test('portal-check: an unknown option or a missing file gives a friendly message, not a stack trace', () => {
+  const opt = run('portal-check.js', ['game.html', '--nope']);
+  assert.equal(opt.status, 2);
+  assert.ok(opt.out.includes('Option "--nope" samajh nahi aaya. Options dekhne ke liye --help likhein'), opt.out);
+  assert.ok(!opt.out.includes('    at '), 'no stack trace');
+  const missing = run('portal-check.js', ['no-such-game.html']);
+  assert.equal(missing.status, 2);
+  assert.ok(missing.out.includes('Galti: file nahi mili: no-such-game.html. Naam aur jagah check karein'), missing.out);
+  assert.ok(!missing.out.includes('    at '), 'no stack trace');
+});

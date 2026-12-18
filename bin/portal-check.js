@@ -8,6 +8,8 @@ import { basename } from 'node:path';
 import { checkHtml, checkZip, summarize } from '../src/portalcheck.js';
 import { PORTALS } from '../src/exporter.js';
 
+const USAGE = 'Kaise use karein: node bin/portal-check.js game.html [--portal generic|itch|crazygames]';
+
 function parseArgs(argv) {
   const args = { file: null, portal: null };
   for (let i = 0; i < argv.length; i += 1) {
@@ -17,7 +19,7 @@ function parseArgs(argv) {
       i += 1;
       if (args.portal === undefined) throw new Error('--portal needs a value: generic, itch or crazygames');
     } else if (a.startsWith('--')) {
-      throw new Error(`unknown option ${a}`);
+      throw new Error(`Option "${a}" samajh nahi aaya. Options dekhne ke liye --help likhein`);
     } else if (args.file === null) {
       args.file = a;
     } else {
@@ -32,6 +34,10 @@ function parseArgs(argv) {
 }
 
 function main() {
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    console.log(USAGE);
+    process.exit(0);
+  }
   let args;
   try {
     args = parseArgs(process.argv.slice(2));
@@ -43,7 +49,7 @@ function main() {
   try {
     buf = readFileSync(args.file);
   } catch (err) {
-    process.stderr.write(`cannot read ${basename(args.file)}: ${err.code || 'error'}\n`);
+    process.stderr.write(`Galti: file nahi mili: ${basename(args.file)}. Naam aur jagah check karein\n`);
     process.exit(2);
   }
   const isZip = args.file.toLowerCase().endsWith('.zip');
