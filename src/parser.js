@@ -13,6 +13,7 @@ const OTHER_LANGUAGE_WORDS = new Map([
   ['def', { en: 'Mirza has no "def". To make a function, write: fn name(x) { ... }', ur: 'Mirza mein "def" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... }' }],
   ['func', { en: 'Mirza has no "func". To make a function, write: fn name(x) { ... }', ur: 'Mirza mein "func" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... }' }],
   ['elif', { en: 'Mirza has no "elif". Use "else if" instead', ur: 'Mirza mein "elif" nahi hota. Uske bajaye "warna agar" likhein' }],
+  ['console', { en: 'Mirza has no "console". To show a value on screen, use print(value)', ur: 'Mirza mein "console" nahi hota. Value dikhane ke liye likhein: likho(value)' }],
 ]);
 
 export function parse(tokens) {

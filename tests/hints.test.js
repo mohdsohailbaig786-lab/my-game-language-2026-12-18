@@ -134,3 +134,8 @@ test('hint: "elif" is not Mirza, the hint says to use "else if" (line 2, column 
   assert.ok(errorFor('let a = 1\nelif a == 1 { print(a) }\n').endsWith('Mirza has no "elif". Use "else if" instead (line 2, column 1)'));
   assert.ok(errorFor('rakho a = 1\nelif a == 1 { likho(a) }\n', 'ur').endsWith('Mirza mein "elif" nahi hota. Uske bajaye "warna agar" likhein (line 2, column 1)'));
 });
+
+test('hint: "console.log" is not Mirza, the hint says to use print (English and Roman Urdu)', () => {
+  assert.ok(errorFor('console.log(1)\n').endsWith('Mirza has no "console". To show a value on screen, use print(value) (line 1, column 1)'));
+  assert.ok(errorFor('console.log(1)\n', 'ur').endsWith('Mirza mein "console" nahi hota. Value dikhane ke liye likhein: likho(value) (line 1, column 1)'));
+});
