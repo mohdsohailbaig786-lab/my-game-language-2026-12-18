@@ -91,3 +91,9 @@ test('hint: a backtick gets the double-quote hint, in both languages', () => {
   assert.match(errorFor('let a = `x`\n'), /Text goes in double quotes \("\), not in backticks\. Join pieces with \+ \(line 1, column 9\)/);
   assert.match(errorFor('rakho a = `x`\n', 'ur'), /Text ke liye double quote \("\) lagayein, backtick nahi\. Tukde \+ se jorein \(line 1, column 11\)/);
 });
+
+test('hint: "++" and "--" at the end of a line say to write the change out', () => {
+  assert.match(errorFor('let a = 1\na++\n'), /Mirza has no "\+\+"\. To change a value by one, write it out: name = name \+ 1 \(line 2, column 2\)/);
+  assert.match(errorFor('let a = 1\na--\n'), /Mirza has no "--"\. To change a value by one, write it out: name = name - 1 \(line 2, column 2\)/);
+  assert.match(errorFor('rakho a = 1\na++\n', 'ur'), /Mirza mein "\+\+" nahi hota\. Value ek se badalne ke liye likhein: naam = naam \+ 1 \(line 2, column 2\)/);
+});

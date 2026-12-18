@@ -100,6 +100,10 @@ export function lex(src, dialect = 'en') {
     if ('+-*/'.includes(ch) && src[i + 1] === '=') {
       throw new MgError({ en: `"${ch}=" is not in Mirza. To change a value, write it out: name = name ${ch} value`, ur: `"${ch}=" Mirza mein nahi hota. Value badalne ke liye likhein: naam = naam ${ch} value` }, { line, col });
     }
+    if (src.startsWith('++', i) || (src.startsWith('--', i) && (src[i + 2] === undefined || /\s/.test(src[i + 2])))) {
+      const op = src[i];
+      throw new MgError({ en: `Mirza has no "${op}${op}". To change a value by one, write it out: name = name ${op} 1`, ur: `Mirza mein "${op}${op}" nahi hota. Value ek se badalne ke liye likhein: naam = naam ${op} 1` }, { line, col });
+    }
     const two = src.substr(i, 2);
     if (TWO_CHAR.includes(two)) {
       tokens.push({ type: 'op', value: two, text: two, line, col });
