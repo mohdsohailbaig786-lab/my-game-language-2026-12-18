@@ -115,7 +115,10 @@ export class VM {
         }
       }
     } catch (err) {
-      if (err instanceof MgError && !err.line && f) err.line = f.chunk.lines[at / 3] || 0;
+      if (err instanceof MgError && !err.line && f) {
+        err.line = f.chunk.lines[at / 3] || 0;
+        err.col = f.chunk.cols[at / 3] || 0;
+      }
       throw err;
     }
   }

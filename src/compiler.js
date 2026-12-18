@@ -14,16 +14,24 @@ export const OPNAMES = ['ADD', 'SUB', 'MUL', 'DIV', 'MOD', 'EQ', 'NE', 'LT', 'LE
 function emitter() {
   const code = [];
   const lines = [];
+  const cols = [];
   let line = 0;
+  let col = 0;
   return {
     code,
     lines,
-    setLine(n) {
-      if (n) line = n;
+    cols,
+    // Sets the source position (line and column) for the instructions emitted next.
+    setPos(n, c) {
+      if (n) {
+        line = n;
+        col = c || 0;
+      }
     },
     emit(op, a = 0, b = 0) {
       code.push(op, a, b);
       lines.push(line);
+      cols.push(col);
       return code.length - 3;
     },
     here() {
@@ -58,7 +66,7 @@ export function compile(prog, res) {
   };
 
   function genExpr(e, E) {
-    E.setLine(e.line);
+    E.setPos(e.line, e.col);
     switch (e.t) {
       case 'Num':
       case 'Str':
@@ -76,6 +84,7 @@ export function compile(prog, res) {
       case 'Bin':
         genExpr(e.left, E);
         genExpr(e.right, E);
+        E.setPos(e.line, e.col);
         E.emit(OP.BIN, OPNAMES.indexOf(OP_OF[e.op]));
         return;
       case 'Logic': {
@@ -89,6 +98,8 @@ export function compile(prog, res) {
       }
       case 'Call':
         for (const a of e.args) genExpr(a, E);
+        // The call itself points at the function name, not at the last argument.
+        E.setPos(e.line, e.col);
         if (e.callKind === 'user') E.emit(OP.CALLU, e.fnIndex, e.args.length);
         else E.emit(OP.CALLH, hostOf(e.name), e.args.length);
         return;
@@ -107,7 +118,7 @@ export function compile(prog, res) {
   }
 
   function genStmt(s, E) {
-    E.setLine(s.line);
+    E.setPos(s.line, s.col);
     switch (s.t) {
       case 'Let':
         genExpr(s.init, E);
@@ -162,7 +173,7 @@ export function compile(prog, res) {
     genStmts(body, E);
     E.emit(OP.CONST, konst(undefined));
     E.emit(OP.RET);
-    return { code: E.code, lines: E.lines, nslots };
+    return { code: E.code, lines: E.lines, cols: E.cols, nslots };
   }
 
   const main = chunk(

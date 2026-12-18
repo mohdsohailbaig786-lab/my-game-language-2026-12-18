@@ -35,7 +35,15 @@ Shart mein sirf yes/no chalta hai. `if 5 { }` ek friendly error deta hai.
 
 ## Errors
 
-Har error mein line aur column aata hai. Naam ki galti par "Did you mean" aata hai, jaise `scroe` par `score`. Bina use hui value par warning aati hai, par chalta sab kuch rehta hai. Names jo `_` se shuru hon unke liye warning nahi aati.
+Har error mein line aur column aata hai, jaise `(line 2, column 7)`. Ye sirf likhne ki galti par nahi, chalne ke waqt ki galti par bhi aata hai.
+
+Misal: agar list mein wo position nahi hai jo aap maang rahe hain, to `print(at(xs, 3))` par ye message aata hai:
+
+`"at" position 3 is outside the list (its size is 0) (line 2, column 7)`
+
+Column us function ke naam ki jagah se aata hai jise aapne call kiya. Loop mein agar list ki jagah number ho, to column `for` ya `dohrao` par dikhta hai.
+
+Naam ki galti par "Did you mean" aata hai, jaise `scroe` par `score`. Bina use hui value par warning aati hai, par chalta sab kuch rehta hai. Names jo `_` se shuru hon unke liye warning nahi aati.
 
 ## Limits
 
