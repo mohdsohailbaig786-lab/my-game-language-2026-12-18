@@ -33,7 +33,7 @@ export class VM {
     try {
       for (;;) {
         if (--steps < 0) {
-          throw new MgError('This step runs too long in one go. Check that every while loop can end');
+          throw new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });
         }
         at = f.ip;
         const code = f.chunk.code;
@@ -89,7 +89,7 @@ export class VM {
           case OP.CALLU: {
             const args = st.splice(st.length - b, b);
             if (frames.length >= MAX_DEPTH) {
-              throw new MgError('Too many functions are called inside each other. Check for a fn that calls itself forever');
+              throw new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });
             }
             const fn = this.p.fns[a];
             f = { chunk: fn, ip: 0, locals: makeLocals(fn.nslots, args) };
@@ -134,10 +134,11 @@ export class VM {
             this.pending = a;
             break;
           default:
-            throw new MgError('Internal error: unknown step in the program');
+            throw new MgError({ en: 'Internal error: unknown step in the program', ur: 'Andruni galti: program mein na-maloom step hai' });
         }
       }
     } catch (err) {
+      if (err instanceof MgError && !err.lang) err.lang = this.p.dialect || 'en';
       if (err instanceof MgError && !err.line && f) {
         err.line = f.chunk.lines[at / 3] || 0;
         err.col = f.chunk.cols[at / 3] || 0;
@@ -157,7 +158,9 @@ export class VM {
     while (this.pending !== null) {
       hops++;
       if (hops > 50) {
-        throw new MgError('The screens keep switching to each other. Check that a "switch" is not run again and again');
+        const e = new MgError({ en: 'The screens keep switching to each other. Check that a "switch" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki "badlo" bar bar na chal raha ho' });
+        e.lang = this.p.dialect || 'en';
+        throw e;
       }
       const to = this.pending;
       this.pending = null;

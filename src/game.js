@@ -3,7 +3,7 @@
 // score, and deterministic record and replay of every frame's input.
 
 import { MgError } from './errors.js';
-import { show, isRecord } from './ops.js';
+import { show, isRecord, showUr } from './ops.js';
 import { buildSprite, buildAnimation, MAX_SPRITES } from './sprites.js';
 import { SOUNDS, soundNames, playTones } from './sounds.js';
 
@@ -30,11 +30,14 @@ export function mulberry32(seed) {
 }
 
 const WANT = { n: 'a number', s: 'some text', l: 'a list' };
+const WANT_UR = { n: 'ek number', s: 'kuch text', l: 'ek list' };
 
 function checkArg(name, kind, v, i) {
   if (kind === 'a') return;
   const ok = kind === 'n' ? typeof v === 'number' : kind === 's' ? typeof v === 'string' : Array.isArray(v);
-  if (!ok) throw new MgError(`"${name}" needs ${WANT[kind]} for value ${i + 1}, but got ${show(v)}`);
+  if (!ok) {
+    throw new MgError({ en: `"${name}" needs ${WANT[kind]} for value ${i + 1}, but got ${show(v)}`, ur: `"${name}" ko value ${i + 1} ke liye ${WANT_UR[kind]} chahiye, lekin ${showUr(v)} mila` });
+  }
 }
 
 function fmt(v) {
@@ -49,7 +52,7 @@ function fmt(v) {
 
 function index(list, i, name) {
   if (!Number.isInteger(i) || i < 0 || i >= list.length) {
-    throw new MgError(`"${name}" position ${i} is outside the list (its size is ${list.length})`);
+    throw new MgError({ en: `"${name}" position ${i} is outside the list (its size is ${list.length})`, ur: `"${name}" ki position ${i} list se bahar hai (list ka size ${list.length} hai)` });
   }
   return i;
 }
@@ -72,7 +75,7 @@ const DEFS = [
   ['randInt', 'nn', (g, lo, hi) => {
     const a = Math.ceil(lo);
     const b = Math.floor(hi);
-    if (b < a) throw new MgError('"randInt" needs the smaller number first');
+    if (b < a) throw new MgError({ en: '"randInt" needs the smaller number first', ur: '"randInt" ko pehle chhota number chahiye' });
     return a + Math.floor(g.random() * (b - a + 1));
   }],
   ['beep', 'nn', (g, freq, ms) => g.beep(freq, ms)],
@@ -97,7 +100,7 @@ const DEFS = [
     const lo = Math.ceil(from);
     const hi = Math.ceil(to);
     if (hi - lo > MAX_RANGE) {
-      throw new MgError(`"range" can make at most ${MAX_RANGE} numbers, but this would make ${hi - lo}`);
+      throw new MgError({ en: `"range" can make at most ${MAX_RANGE} numbers, but this would make ${hi - lo}`, ur: `"range" zyada se zyada ${MAX_RANGE} numbers bana sakta hai, lekin ye ${hi - lo} banata` });
     }
     const out = [];
     for (let i = lo; i < hi; i++) out.push(i);
@@ -107,7 +110,7 @@ const DEFS = [
   ['burst', 'nnsnn', (g, x, y, color, count, life) => g.burst(x, y, color, count, life)],
   ['particleCount', '', (g) => g.particles.length],
   ['_loopSize', 'a', (g, v) => {
-    if (!Array.isArray(v)) throw new MgError(`The loop after "in" needs a list, but got ${show(v)}`);
+    if (!Array.isArray(v)) throw new MgError({ en: `The loop after "in" needs a list, but got ${show(v)}`, ur: `"mein" ke baad loop ko list chahiye, lekin ${showUr(v)} mila` });
     return v.length;
   }],
   ['clamp', 'nnn', (g, v, lo, hi) => Math.min(hi, Math.max(lo, v))],
@@ -130,7 +133,7 @@ const DEFS = [
     l[index(l, i, 'setAt')] = v;
   }],
   ['removeLast', 'l', (g, l) => {
-    if (l.length === 0) throw new MgError('"removeLast" needs a list that is not empty');
+    if (l.length === 0) throw new MgError({ en: '"removeLast" needs a list that is not empty', ur: '"removeLast" ko aisi list chahiye jo khali na ho' });
     l.pop();
   }],
 ];
@@ -185,7 +188,7 @@ export class Game {
 
   keepSprite(sp) {
     if (this.sprites.length >= MAX_SPRITES) {
-      throw new MgError(`A game can make at most ${MAX_SPRITES} sprites. Make each sprite once at the top, not inside every frame`);
+      throw new MgError({ en: `A game can make at most ${MAX_SPRITES} sprites. Make each sprite once at the top, not inside every frame`, ur: `Ek game mein zyada se zyada ${MAX_SPRITES} sprites ban sakte hain. Har sprite upar ek baar banayein, every frame ke andar nahi` });
     }
     this.sprites.push(sp);
     return this.sprites.length - 1;
@@ -193,7 +196,7 @@ export class Game {
 
   spriteOf(n, name) {
     if (!Number.isInteger(n) || n < 0 || n >= this.sprites.length) {
-      throw new MgError(`"${name}" needs a sprite made with sprite(), but there is no sprite number ${n}`);
+      throw new MgError({ en: `"${name}" needs a sprite made with sprite(), but there is no sprite number ${n}`, ur: `"${name}" ko sprite() se bana hua sprite chahiye, lekin sprite number ${n} nahi hai` });
     }
     return this.sprites[n];
   }
@@ -214,13 +217,13 @@ export class Game {
   animFrame(n, every) {
     const sp = this.spriteOf(n, 'animFrame');
     if (!(every >= 1)) {
-      throw new MgError('"animFrame" needs a gap of 1 or more frames, like 6 for a new picture every 6 frames');
+      throw new MgError({ en: '"animFrame" needs a gap of 1 or more frames, like 6 for a new picture every 6 frames', ur: '"animFrame" ko 1 ya usse zyada frames ka gap chahiye, jaise har 6 frames par nayi tasveer ke liye 6' });
     }
     return Math.floor(this.frames / every) % sp.frames.length;
   }
 
   drawCells(cells, x, y, scale, name) {
-    if (scale < 1) throw new MgError(`"${name}" needs a scale of 1 or more`);
+    if (scale < 1) throw new MgError({ en: `"${name}" needs a scale of 1 or more`, ur: `"${name}" ko scale 1 ya usse zyada chahiye` });
     if (!this.ctx) return;
     const o = this.offset();
     cells.forEach((row, r) => row.forEach((color, c) => {
@@ -297,7 +300,7 @@ export class Game {
 
   call(name, args) {
     const def = TABLE.get(name);
-    if (!def) throw new MgError(`Unknown function "${name}"`);
+    if (!def) throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
     [...def.sig].forEach((kind, i) => checkArg(name, kind, args[i], i));
     return def.fn(this, ...args);
   }
@@ -381,7 +384,7 @@ export class Game {
   // A named sound effect (see sounds.js). The name is checked even with no sound support.
   sound(name) {
     if (!Object.prototype.hasOwnProperty.call(SOUNDS, name)) {
-      throw new MgError(`There is no sound named "${name}". Try one of: ${soundNames().join(', ')}`);
+      throw new MgError({ en: `There is no sound named "${name}". Try one of: ${soundNames().join(', ')}`, ur: `"${name}" naam ki koi awaaz nahi hai. In mein se ek try karein: ${soundNames().join(', ')}` });
     }
     try {
       const Ctor = this.audioCtor || (typeof AudioContext !== 'undefined' ? AudioContext : null);

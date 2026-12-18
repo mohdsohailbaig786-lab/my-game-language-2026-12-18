@@ -2,6 +2,8 @@
 
 Mirza ek chhota coding language hai jo browser games banane ke liye bana hai. Code likhein, Mirza use check karta hai, phir game chalti hai. Do bolian hain: English (`.mg` file) aur Roman Urdu (`.mgur` file). Koi bahar ki library nahi, sirf plain JavaScript (ES modules), Node 18 ya us se naya.
 
+Galti ka message `.mgur` file mein Roman Urdu mein aata hai, line aur column ke saath. `.mg` file mein English mein.
+
 Live playground (browser mein code likho aur chalao): https://mohdsohailbaig786-lab.github.io/my-game-language-2026-12-18/web/
 
 

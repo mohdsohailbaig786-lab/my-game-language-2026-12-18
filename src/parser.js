@@ -22,15 +22,21 @@ export function parse(tokens) {
     if (t.type === 'num') return `the number ${t.value}`;
     return `"${t.text}"`;
   };
+  const describeUr = (t) => {
+    if (t.type === 'eof') return 'file ka aakhri hissa';
+    if (t.type === 'str') return `text ${t.text}`;
+    if (t.type === 'num') return `number ${t.value}`;
+    return `"${t.text}"`;
+  };
   const fail = (message, t = cur(), hint = null) => {
     throw new MgError(message, { line: t.line, col: t.col, hint });
   };
   const expectOp = (v) => {
-    if (!isOp(v)) fail(`I expected "${v}" here but found ${describe(cur())}`);
+    if (!isOp(v)) fail({ en: `I expected "${v}" here but found ${describe(cur())}`, ur: `Yahan "${v}" chahiye tha, lekin ${describeUr(cur())} mila` });
     return next();
   };
   const expectId = (what) => {
-    if (cur().type !== 'id') fail(`I expected ${what} here but found ${describe(cur())}`);
+    if (cur().type !== 'id') fail({ en: `I expected ${what.en} here but found ${describe(cur())}`, ur: `Yahan ${what.ur} chahiye tha, lekin ${describeUr(cur())} mila` });
     return next();
   };
   const node = (t, props) => ({ ...props, line: t.line, col: t.col });
@@ -39,7 +45,7 @@ export function parse(tokens) {
     const open = expectOp('{');
     const body = [];
     while (!isOp('}')) {
-      if (cur().type === 'eof') fail('This block is not closed. Add a "}" after its last line', open);
+      if (cur().type === 'eof') fail({ en: 'This block is not closed. Add a "}" after its last line', ur: 'Ye block band nahi hua. Aakhri line ke baad "}" likhein' }, open);
       body.push(parseStmt());
     }
     next();
@@ -60,12 +66,12 @@ export function parse(tokens) {
 
   function parseFn() {
     const t = next();
-    const nameTok = expectId('a name for the fn after "fn"');
+    const nameTok = expectId({ en: 'a name for the fn after "fn"', ur: 'kaam (fn) ke baad ek naam' });
     expectOp('(');
     const params = [];
     if (!isOp(')')) {
       for (;;) {
-        const pt = expectId('a parameter name');
+        const pt = expectId({ en: 'a parameter name', ur: 'ek parameter ka naam' });
         params.push({ name: pt.value, line: pt.line, col: pt.col });
         if (!isOp(',')) break;
         next();
@@ -81,8 +87,8 @@ export function parse(tokens) {
   // The hidden names have a space in them, so no program can write them.
   function parseFor() {
     const t = next();
-    const item = expectId('a name for each item after "for"');
-    if (!isKw('in')) fail(`After "${item.text}" I expected "in". Example: for ${item.text} in list { ... }`);
+    const item = expectId({ en: 'a name for each item after "for"', ur: 'dohrao ke baad har item ka ek naam' });
+    if (!isKw('in')) fail({ en: `After "${item.text}" I expected "in". Example: for ${item.text} in list { ... }`, ur: `"${item.text}" ke baad "mein" chahiye tha. Misaal: dohrao ${item.text} mein list { ... }` });
     next();
     const listExpr = parseExpr(0);
     const body = parseBlock();
@@ -110,8 +116,8 @@ export function parse(tokens) {
     const fields = [];
     const seen = new Set();
     while (!isOp('}')) {
-      const nameTok = expectId('a field name in the record');
-      if (seen.has(nameTok.value)) fail(`The field "${nameTok.value}" is written twice in this record`, nameTok);
+      const nameTok = expectId({ en: 'a field name in the record', ur: 'record mein ek field ka naam' });
+      if (seen.has(nameTok.value)) fail({ en: `The field "${nameTok.value}" is written twice in this record`, ur: `Field "${nameTok.value}" is record mein do baar likha gaya hai` }, nameTok);
       seen.add(nameTok.value);
       expectOp(':');
       fields.push({ name: nameTok.value, value: parseExpr(0), line: nameTok.line, col: nameTok.col });
@@ -126,24 +132,24 @@ export function parse(tokens) {
   // A scene's blocks run only while that scene is on screen. "switch naam" moves to another scene.
   function parseScene() {
     const t = next();
-    const nameTok = expectId('a name for the scene after "scene"');
+    const nameTok = expectId({ en: 'a name for the scene after "scene"', ur: 'manzar ke baad ek naam' });
     const index = scenes.length;
     scenes.push({ name: nameTok.value, line: nameTok.line, col: nameTok.col, index });
     expectOp('{');
     let enters = 0;
     while (!isOp('}')) {
-      if (cur().type === 'eof') fail('This scene is not closed. Add a "}" after its last block', t);
+      if (cur().type === 'eof') fail({ en: 'This scene is not closed. Add a "}" after its last block', ur: 'Ye manzar band nahi hua. Aakhri block ke baad "}" likhein' }, t);
       if (isKw('enter')) {
         const et = next();
         enters++;
-        if (enters > 1) fail('A scene can have only one enter block', et);
+        if (enters > 1) fail({ en: 'A scene can have only one enter block', ur: 'Ek manzar mein sirf ek dakhil block ho sakta hai' }, et);
         handlers.push(node(et, { t: 'Handler', kind: 'enter', key: null, scene: index, body: parseBlock() }));
       } else if (isKw('every') || isKw('when')) {
         const h = parseHandler();
-        if (h.kind === 'start') fail('"when start" is written at the top of the file, not inside a scene', h);
+        if (h.kind === 'start') fail({ en: '"when start" is written at the top of the file, not inside a scene', ur: '"jab shuru" file ke top par likha jata hai, manzar ke andar nahi' }, h);
         handlers.push({ ...h, scene: index });
       } else {
-        fail('Inside a scene I expected "enter", "every frame", "when key" or "when touch"');
+        fail({ en: 'Inside a scene I expected "enter", "every frame", "when key" or "when touch"', ur: 'Manzar ke andar "dakhil", "har frame", "jab key" ya "jab touch" chahiye tha' });
       }
     }
     next();
@@ -157,7 +163,7 @@ export function parse(tokens) {
           return parseFor();
         case 'let': {
           next();
-          const nameTok = expectId('a name after "let"');
+          const nameTok = expectId({ en: 'a name after "let"', ur: 'rakho ke baad ek naam' });
           expectOp('=');
           return node(t, { t: 'Let', name: nameTok.value, init: parseExpr(0) });
         }
@@ -178,12 +184,12 @@ export function parse(tokens) {
         }
         case 'switch': {
           next();
-          if (cur().type !== 'id') fail(`After "${t.text}" I expected a scene name. Example: ${t.text} play`);
+          if (cur().type !== 'id') fail({ en: `After "${t.text}" I expected a scene name. Example: ${t.text} play`, ur: `"${t.text}" ke baad manzar ka naam chahiye tha. Misaal: ${t.text} khel` });
           const nameTok = next();
           return node(t, { t: 'Switch', name: nameTok.value });
         }
         default:
-          fail(`The word "${t.text}" cannot start a line here`, t);
+          fail({ en: `The word "${t.text}" cannot start a line here`, ur: `Lafz "${t.text}" yahan se line shuru nahi kar sakta` }, t);
       }
     }
     if (t.type === 'id' && isOp('=', peekAt(1))) {
@@ -197,7 +203,7 @@ export function parse(tokens) {
       return node(expr, { t: 'SetField', obj: expr.obj, name: expr.name, value: parseExpr(0) });
     }
     if (expr.t !== 'Call') {
-      fail('Only a function call can stand alone on a line. To keep a value, use "let" or "name = value"', t);
+      fail({ en: 'Only a function call can stand alone on a line. To keep a value, use "let" or "name = value"', ur: 'Line par sirf function ka call akela ho sakta hai. Value rakhne ke liye "rakho" ya "naam = value" likhein' }, t);
     }
     return node(t, { t: 'ExprStmt', expr });
   }
@@ -205,7 +211,7 @@ export function parse(tokens) {
   function parseHandler() {
     const t = next();
     if (t.value === 'every') {
-      if (!isKw('frame')) fail('After "every" I expected "frame". Example: every frame { ... }');
+      if (!isKw('frame')) fail({ en: 'After "every" I expected "frame". Example: every frame { ... }', ur: '"har" ke baad "frame" chahiye tha. Misaal: har frame { ... }' });
       next();
       return node(t, { t: 'Handler', kind: 'frame', key: null, body: parseBlock() });
     }
@@ -219,11 +225,11 @@ export function parse(tokens) {
     }
     if (isKw('key')) {
       next();
-      if (cur().type !== 'str') fail('Write the key name in quotes. Example: when key "ArrowLeft" { ... }');
+      if (cur().type !== 'str') fail({ en: 'Write the key name in quotes. Example: when key "ArrowLeft" { ... }', ur: 'Key ka naam quotes mein likhein. Misaal: jab key "ArrowLeft" { ... }' });
       const key = next().value;
       return node(t, { t: 'Handler', kind: 'key', key, body: parseBlock() });
     }
-    return fail('After "when" I expected start, key or touch. Example: when start { ... }', t);
+    return fail({ en: 'After "when" I expected start, key or touch. Example: when start { ... }', ur: '"jab" ke baad shuru, key ya touch chahiye tha. Misaal: jab shuru { ... }' }, t);
   }
 
   function parseExpr(minPrec) {
@@ -249,7 +255,7 @@ export function parse(tokens) {
     let e = expr;
     while (isOp('.')) {
       next();
-      const nameTok = expectId('a field name after "."');
+      const nameTok = expectId({ en: 'a field name after "."', ur: 'nuqte (.) ke baad field ka naam' });
       e = node(nameTok, { t: 'Field', obj: e, name: nameTok.value });
     }
     return e;
@@ -298,7 +304,7 @@ export function parse(tokens) {
       default:
         break;
     }
-    return fail(`I did not expect ${describe(t)} here`, t);
+    return fail({ en: `I did not expect ${describe(t)} here`, ur: `Yahan ${describeUr(t)} ki umeed nahi thi` }, t);
   }
 
   function parseProgram() {

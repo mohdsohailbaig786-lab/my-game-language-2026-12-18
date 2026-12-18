@@ -107,6 +107,12 @@ Column us function ke naam ki jagah se aata hai jise aapne call kiya. Loop mein 
 
 Naam ki galti par "Did you mean" aata hai, jaise `scroe` par `score`. Bina use hui value par warning aati hai, par chalta sab kuch rehta hai. Names jo `_` se shuru hon unke liye warning nahi aati.
 
+`.mgur` (Roman Urdu) program ki galti, "Did you mean" aur warning Roman Urdu mein aati hain, jaise:
+
+`"scor" pehle define nahi hua (line 2, column 7)` aur neeche `Kya aap ka matlab "score" tha?`
+
+Line aur column dono mein wahi rehte hain. `.mg` (English) program ki galti English mein hi aati hai. Jis message ka Roman Urdu version abhi nahi hai, wo English mein aata hai.
+
 ## Limits
 
 Ek run (main code, ek function ki call, ya ek event handler) ko 200000 steps milte hain. Is se zyada hone par "runs too long" ka message aata hai. Functions 200 level tak ek doosre ke andar ja sakte hain.

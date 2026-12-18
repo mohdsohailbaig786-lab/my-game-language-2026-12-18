@@ -22,13 +22,26 @@ export function show(v) {
   return 'a value';
 }
 
+export function showUr(v) {
+  if (v === undefined) return 'kuch nahi';
+  if (typeof v === 'string') return `text "${v}"`;
+  if (typeof v === 'number') return `number ${v}`;
+  if (typeof v === 'boolean') return v ? 'sach (true)' : 'jhoot (false)';
+  if (Array.isArray(v)) return 'ek list';
+  if (isRecord(v)) return 'ek record';
+  return 'ek value';
+}
+
 // Records have fixed fields. Reading or writing a field that was never made is an error.
 function checkField(r, name) {
-  if (!isRecord(r)) fail(`"${name}" is a field of a record, but this is ${show(r)}`);
+  if (!isRecord(r)) {
+    fail({ en: `"${name}" is a field of a record, but this is ${show(r)}`, ur: `"${name}" record ka field hai, lekin ye ${showUr(r)} hai` });
+  }
   if (Object.prototype.hasOwnProperty.call(r, name)) return;
   const names = Object.keys(r);
   const list = names.length ? `Its fields are: ${names.join(', ')}` : 'It has no fields';
-  throw new MgError(`This record has no field "${name}". ${list}`, { hint: suggest(name, names) });
+  const listUr = names.length ? `Iske fields hain: ${names.join(', ')}` : 'Iske koi field nahi hai';
+  throw new MgError({ en: `This record has no field "${name}". ${list}`, ur: `Is record mein field "${name}" nahi hai. ${listUr}` }, { hint: suggest(name, names) });
 }
 
 export function getField(r, name) {
@@ -43,13 +56,13 @@ export function setField(r, name, v) {
 
 // Conditions must be real yes/no values. Nothing else counts as true or false.
 export function chk(v) {
-  if (typeof v !== 'boolean') fail(`I need yes or no (true or false) here, but got ${show(v)}`);
+  if (typeof v !== 'boolean') fail({ en: `I need yes or no (true or false) here, but got ${show(v)}`, ur: `Yahan sach ya jhoot chahiye, lekin ${showUr(v)} mila` });
   return v;
 }
 
 function needNumbers(a, b, op) {
   if (typeof a !== 'number' || typeof b !== 'number') {
-    fail(`"${op}" needs two numbers, but got ${show(a)} and ${show(b)}`);
+    fail({ en: `"${op}" needs two numbers, but got ${show(a)} and ${show(b)}`, ur: `"${op}" ko do number chahiye, lekin ${showUr(a)} aur ${showUr(b)} mila` });
   }
 }
 
@@ -59,7 +72,7 @@ export function add(a, b) {
   if ((typeof a === 'string' || typeof b === 'string') && plain(a) && plain(b)) {
     return String(a) + String(b);
   }
-  return fail(`"+" cannot join ${show(a)} and ${show(b)}`);
+  return fail({ en: `"+" cannot join ${show(a)} and ${show(b)}`, ur: `"+" ${showUr(a)} aur ${showUr(b)} ko nahi jod sakta` });
 }
 
 export function sub(a, b) {
@@ -74,18 +87,18 @@ export function mul(a, b) {
 
 export function div(a, b) {
   needNumbers(a, b, '/');
-  if (b === 0) fail('Cannot divide by zero');
+  if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a / b;
 }
 
 export function mod(a, b) {
   needNumbers(a, b, '%');
-  if (b === 0) fail('Cannot divide by zero');
+  if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a % b;
 }
 
 export function neg(a) {
-  if (typeof a !== 'number') fail(`"-" needs a number, but got ${show(a)}`);
+  if (typeof a !== 'number') fail({ en: `"-" needs a number, but got ${show(a)}`, ur: `"-" ko number chahiye, lekin ${showUr(a)} mila` });
   return -a;
 }
 
@@ -103,7 +116,7 @@ export function ne(a, b) {
 
 function needOrdered(a, b, op) {
   const ok = (typeof a === 'number' && typeof b === 'number') || (typeof a === 'string' && typeof b === 'string');
-  if (!ok) fail(`"${op}" needs two numbers (or two texts), but got ${show(a)} and ${show(b)}`);
+  if (!ok) fail({ en: `"${op}" needs two numbers (or two texts), but got ${show(a)} and ${show(b)}`, ur: `"${op}" ko do number (ya do text) chahiye, lekin ${showUr(a)} aur ${showUr(b)} mila` });
 }
 
 export function lt(a, b) {

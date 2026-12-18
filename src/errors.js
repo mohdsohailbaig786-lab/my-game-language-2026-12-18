@@ -1,18 +1,24 @@
 // Friendly errors that always carry a line and column when the source has one.
 
+// A message is English text, or { en, ur } when it also has a Roman Urdu version.
+// lang is set when the program is compiled or run ("ur" for .mgur, else "en").
 export class MgError extends Error {
   constructor(message, { line = 0, col = 0, hint = null } = {}) {
-    super(message);
+    const en = typeof message === 'string' ? message : message.en;
+    super(en);
     this.name = 'MgError';
+    this.ur = typeof message === 'string' ? null : (message.ur || null);
     this.line = line;
     this.col = col;
     this.hint = hint;
+    this.lang = null;
   }
 
-  format() {
-    let text = this.message;
+  format(lang = this.lang) {
+    const useUr = lang === 'ur' && this.ur !== null;
+    let text = useUr ? this.ur : this.message;
     if (this.line) text += ` (line ${this.line}${this.col ? `, column ${this.col}` : ''})`;
-    if (this.hint) text += `\nDid you mean "${this.hint}"?`;
+    if (this.hint) text += useUr ? `\nKya aap ka matlab "${this.hint}" tha?` : `\nDid you mean "${this.hint}"?`;
     return text;
   }
 }

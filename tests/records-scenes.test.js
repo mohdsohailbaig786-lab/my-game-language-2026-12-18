@@ -5,8 +5,10 @@ import { MgError } from '../src/errors.js';
 
 // The same words in each dialect. Every test body below uses these names, so both dialects get the same checks.
 const WORDS = {
-  en: { let: 'let', scene: 'scene', enter: 'enter', every: 'every', frame: 'frame', when: 'when', key: 'key', switch: 'switch', print: 'print', dialect: 'en', label: 'English', false: 'false' },
-  ur: { let: 'rakho', scene: 'manzar', enter: 'dakhil', every: 'har', frame: 'frame', when: 'jab', key: 'key', switch: 'badlo', print: 'likho', dialect: 'ur', label: 'Roman Urdu', false: 'jhoot' },
+  en: { let: 'let', scene: 'scene', enter: 'enter', every: 'every', frame: 'frame', when: 'when', key: 'key', switch: 'switch', print: 'print', dialect: 'en', label: 'English', false: 'false',
+    says: { noScene: /There is no scene named "lost"/, twice: /written twice/, fieldTwice: /written twice in this record/, oneEnter: /only one enter block/ } },
+  ur: { let: 'rakho', scene: 'manzar', enter: 'dakhil', every: 'har', frame: 'frame', when: 'jab', key: 'key', switch: 'badlo', print: 'likho', dialect: 'ur', label: 'Roman Urdu', false: 'jhoot',
+    says: { noScene: /"lost" naam ka koi manzar nahi hai/, twice: /do baar likha gaya hai/, fieldTwice: /do baar likha gaya hai/, oneEnter: /sirf ek dakhil block ho sakta hai/ } },
 };
 
 // A title, play and over screen. The player moves only while the play screen is on.
@@ -125,7 +127,7 @@ ${w.print}(n.x)
 `;
     const res = check(src, { dialect: w.dialect });
     assert.equal(res.ok, false);
-    assert.match(res.errors[0], /There is no scene named "lost"/);
+    assert.match(res.errors[0], w.says.noScene);
     assert.match(res.errors[0], /line 2/);
   });
 
@@ -135,13 +137,13 @@ ${w.scene} a { }
 `;
     const res = check(src, { dialect: w.dialect });
     assert.equal(res.ok, false);
-    assert.match(res.errors[0], /written twice/);
+    assert.match(res.errors[0], w.says.twice);
   });
 
   test(tag('a record field written twice is an error'), () => {
     const res = check(`${w.let} p = { x: 1, x: 2 }\n`, { dialect: w.dialect });
     assert.equal(res.ok, false);
-    assert.match(res.errors[0], /written twice in this record/);
+    assert.match(res.errors[0], w.says.fieldTwice);
   });
 
   test(tag('a scene can have only one enter block'), () => {
@@ -152,7 +154,7 @@ ${w.scene} a { }
 `;
     const res = check(src, { dialect: w.dialect });
     assert.equal(res.ok, false);
-    assert.match(res.errors[0], /only one enter block/);
+    assert.match(res.errors[0], w.says.oneEnter);
   });
 
   test(tag('two scenes that switch to each other stop with a friendly message'), () => {

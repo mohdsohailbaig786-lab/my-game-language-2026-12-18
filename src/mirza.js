@@ -20,10 +20,17 @@ export function dialectFor(filename = '') {
 }
 
 export function compileSource(src, { dialect = 'en' } = {}) {
-  const tokens = lex(src, dialect);
-  const ast = parse(tokens);
-  const res = resolve(ast, BUILTINS);
-  return compile(ast, res);
+  try {
+    const tokens = lex(src, dialect);
+    const ast = parse(tokens);
+    const res = resolve(ast, BUILTINS);
+    const prog = compile(ast, res);
+    prog.dialect = dialect;
+    return prog;
+  } catch (err) {
+    if (err instanceof MgError && !err.lang) err.lang = dialect;
+    throw err;
+  }
 }
 
 // Returns friendly text only. Errors and warnings always come with a line when known.
@@ -33,7 +40,7 @@ export function check(src, opts = {}) {
     return {
       ok: true,
       errors: [],
-      warnings: prog.warnings.map((w) => `${w.message} (line ${w.line})`),
+      warnings: prog.warnings.map((w) => `${opts.dialect === 'ur' ? (w.ur || w.message) : w.message} (line ${w.line})`),
     };
   } catch (err) {
     if (err instanceof MgError) return { ok: false, errors: [err.format()], warnings: [] };

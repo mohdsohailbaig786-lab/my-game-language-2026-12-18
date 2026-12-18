@@ -21,16 +21,15 @@
 - Tests ab 186 hain (`npm test`), jin mein shooter dono dialects mein chalta hai
 - Particles: `burst(x, y, color, count, life)` aur `particleCount()`, scene ke andar, cap ke saath (60 per burst, 300 kul), seeded random se replay ke saath same, dono dialects mein
 - Sprite animation: `animSprite` (2 se 16 frames, khali line se alag), `drawFrame`, `animFrame(s, every)`, `spriteFrames`, dono dialects mein
+- Roman Urdu ke error messages (`.mgur` mein): error, "Did you mean" aur warnings Roman Urdu mein, line aur column wahi; `.mg` mein English. Jis message mein Roman Urdu na ho, wo English mein hi aata hai
 
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - JavaScript mein compile karne wala backend, aur uske differential tests
 - Asli browser, phone aur frame rate par test (abhi sirf headless test hua hai)
 - Sound ko asli speaker par sunna (abhi sirf oscillator ke calls test hote hain)
-- Roman Urdu ke error messages (abhi English mein hain)
 
 ## Agla kaam
 
-1. Roman Urdu ke error messages
-2. Asli browser mein playground ka test (game chalna, Space, awaaz)
-3. Frame rate ka measurement aur bade games ke liye budget ka hisaab
+1. Asli browser mein playground ka test (game chalna, Space, awaaz)
+2. Frame rate ka measurement aur bade games ke liye budget ka hisaab

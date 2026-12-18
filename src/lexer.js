@@ -67,7 +67,7 @@ export function lex(src, dialect = 'en') {
       let out = '';
       for (;;) {
         if (j >= n || src[j] === '\n') {
-          throw new MgError('This text is not closed. Add a " at its end', { line, col });
+          throw new MgError({ en: 'This text is not closed. Add a " at its end', ur: 'Ye text band nahi hua. Iske aakhir mein " lagayein' }, { line, col });
         }
         const c = src[j];
         if (c === '"') break;
@@ -91,14 +91,14 @@ export function lex(src, dialect = 'en') {
       continue;
     }
     if (ch === '!') {
-      throw new MgError('Use the word "not" instead of "!"', { line, col });
+      throw new MgError({ en: 'Use the word "not" instead of "!"', ur: 'Ye "!" ki jagah "nahi" likhein' }, { line, col });
     }
     if (ONE_CHAR.includes(ch)) {
       tokens.push({ type: 'op', value: ch, text: ch, line, col });
       i++;
       continue;
     }
-    throw new MgError(`I do not know the character "${ch}"`, { line, col });
+    throw new MgError({ en: `I do not know the character "${ch}"`, ur: `Mujhe akshar "${ch}" samajh nahi aata` }, { line, col });
   }
 
   tokens.push({ type: 'eof', value: '', text: '', line, col: i - lineStart + 1 });
