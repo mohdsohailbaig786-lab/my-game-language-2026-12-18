@@ -1,0 +1,15 @@
+Sky Hop
+
+Short description (English)
+Hop across platforms in three levels, collect the coins, and reach the flag. You have 3 lives.
+
+Short description (Hinglish)
+Teen levels mein platforms par koodkar coins jama karein, aur jhande tak pahunchein. Aapke paas 3 lives hain.
+
+Controls (English)
+Arrow keys move left and right. Space or Up jumps. On a phone, use the buttons under the game. Enter starts.
+
+Controls (Hinglish)
+Arrow keys se left aur right chalein. Space ya Up se koodein. Phone par game ke neeche ke buttons use karein. Enter se shuru karein.
+
+Draft only. Nothing is uploaded. Check the site's current rules before you submit.

@@ -54,6 +54,19 @@ export const GAMES = [
       hi: 'Left aur Right arrow keys se cursor chalayein. Space se tile lein. Enter se nayi baazi shuru karein. Phone par game ke neeche ke buttons use karein.',
     },
   },
+  {
+    slug: 'sky-hop',
+    file: 'sky-hop.mg',
+    title: 'Sky Hop',
+    short: {
+      en: 'Hop across platforms in three levels, collect the coins, and reach the flag. You have 3 lives.',
+      hi: 'Teen levels mein platforms par koodkar coins jama karein, aur jhande tak pahunchein. Aapke paas 3 lives hain.',
+    },
+    controls: {
+      en: 'Arrow keys move left and right. Space or Up jumps. On a phone, use the buttons under the game. Enter starts.',
+      hi: 'Arrow keys se left aur right chalein. Space ya Up se koodein. Phone par game ke neeche ke buttons use karein. Enter se shuru karein.',
+    },
+  },
 ];
 
 // The plain text file that goes next to each zip. It repeats the draft in both languages.

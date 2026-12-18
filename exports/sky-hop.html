@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mirza-portal" content="generic">
+<title>Sky Hop</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e5e7eb; font-family: system-ui, sans-serif; touch-action: manipulation; }
+  body { padding: 8px; box-sizing: border-box; }
+  h1 { font-size: 18px; margin: 2px 0 8px; }
+  canvas#screen { display: block; margin: 0 auto; width: min(100%, calc(max(100vh - 190px, 120px) * 0.8), 480px); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; }
+  #pad { text-align: center; }
+  button { font-size: 16px; padding: 8px 12px; margin: 4px 4px 0 0; min-width: 44px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #status { color: #fde047; font: 14px monospace; min-height: 18px; margin-top: 6px; }
+  #msg { white-space: pre-wrap; font: 13px monospace; min-height: 20px; margin-top: 8px; color: #fca5a5; }
+  #out { white-space: pre-wrap; font: 13px monospace; color: #a7f3d0; max-height: 80px; overflow: auto; }
+  #boot { color: #93c5fd; font: 14px monospace; margin-top: 12px; }
+  noscript p { color: #fca5a5; }
+</style>
+</head>
+<body>
+<h1>Sky Hop</h1>
+<noscript><p>Is game ko chalane ke liye JavaScript on karein. / Turn on JavaScript to play this game.</p></noscript>
+<div id="boot">Game load ho raha hai. Agar yeh message na hate, page reload karein.</div>
+<canvas id="screen" width="320" height="400"></canvas>
+<div id="pad"></div>
+<div id="status"></div>
+<div id="msg"></div>
+<div id="out"></div>
+<script id="portal-hooks">
+// Portal hook layer. Nothing here is required, and no portal SDK is included in this file.
+// If your portal needs its SDK, add the SDK tag yourself and call its functions from these hooks.
+// With nothing set, the game behaves exactly the same.
+window.MirzaHooks = {
+  // gameplayStart() {},
+  // gameplayStop() {},
+  // gameOver(score) {},
+  // adBreak(done) { /* show the ad, then call done() when it ends or is skipped */ },
+};
+</script>
+<script>
+(function () {
+"use strict";
+const M_errors_js = (function () {
+
+// Friendly errors that always carry a line and column when the source has one.
+
+// A message is English text, or { en, ur } when it also has a Roman Urdu version.
+// lang is set when the program is compiled or run ("ur" for .mgur, else "en").
+class MgError extends Error {
+  constructor(message, { line = 0, col = 0, hint = null } = {}) {
+    const en = typeof message === 'string' ? message : message.en;
+    super(en);
+    this.name = 'MgError';
+    this.ur = typeof message === 'string' ? null : (message.ur || null);
+    this.line = line;
+    this.col = col;
+    this.hint = hint;
+    this.lang = null;
+  }
+
+  format(lang = this.lang) {
+    const useUr = lang === 'ur' && this.ur !== null;
+    let text = useUr ? this.ur : this.message;
+    if (this.line) text += ` (line ${this.line}${this.col ? `, column ${this.col}` : ''})`;
+    if (this.hint) text += useUr ? `\nKya aap ka matlab "${this.hint}" tha?` : `\nDid you mean "${this.hint}"?`;
+    return text;
+  }
+}
+
+// Returns the closest candidate when it is close enough to be a typo, else null.
+function suggest(word, candidates) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const c of candidates) {
+    if (c === word) continue;
+    const d = distance(word, c);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = c;
+    }
+  }
+  const limit = Math.max(1, Math.floor(word.length / 3));
+  return best !== null && bestDistance <= limit ? best : null;
+}
+
+// Edit distance where swapping two neighbouring letters counts as one change ("scroe" -> "score").
+function distance(a, b) {
+  const d = [];
+  for (let i = 0; i <= a.length; i++) {
+    d.push(new Array(b.length + 1).fill(0));
+    d[i][0] = i;
+  }
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[a.length][b.length];
+}
+
+return { MgError, suggest };
+})();
+const M_ops_js = (function () {
+const { MgError, suggest } = M_errors_js;
+// The meaning of every operator. The VM and the JavaScript backend both call these,
+// so the two targets cannot drift apart on arithmetic, comparisons or type checks.
+
+
+
+const fail = (message) => {
+  throw new MgError(message);
+};
+
+// A record is a plain object with no prototype, made by { name: value }. Lists are arrays.
+function isRecord(v) {
+  return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === null;
+}
+
+function show(v) {
+  if (v === undefined) return 'nothing';
+  if (typeof v === 'string') return `text "${v}"`;
+  if (typeof v === 'number') return `number ${v}`;
+  if (typeof v === 'boolean') return v ? 'yes (true)' : 'no (false)';
+  if (Array.isArray(v)) return 'a list';
+  if (isRecord(v)) return 'a record';
+  return 'a value';
+}
+
+function showUr(v) {
+  if (v === undefined) return 'kuch nahi';
+  if (typeof v === 'string') return `text "${v}"`;
+  if (typeof v === 'number') return `number ${v}`;
+  if (typeof v === 'boolean') return v ? 'sach (true)' : 'jhoot (false)';
+  if (Array.isArray(v)) return 'ek list';
+  if (isRecord(v)) return 'ek record';
+  return 'ek value';
+}
+
+// Records have fixed fields. Reading or writing a field that was never made is an error.
+function checkField(r, name) {
+  if (!isRecord(r)) {
+    fail({ en: `"${name}" is a field of a record, but this is ${show(r)}`, ur: `"${name}" record ka field hai, lekin ye ${showUr(r)} hai` });
+  }
+  if (Object.prototype.hasOwnProperty.call(r, name)) return;
+  const names = Object.keys(r);
+  const list = names.length ? `Its fields are: ${names.join(', ')}` : 'It has no fields';
+  const listUr = names.length ? `Iske fields hain: ${names.join(', ')}` : 'Iske koi field nahi hai';
+  throw new MgError({ en: `This record has no field "${name}". ${list}`, ur: `Is record mein field "${name}" nahi hai. ${listUr}` }, { hint: suggest(name, names) });
+}
+
+function getField(r, name) {
+  checkField(r, name);
+  return r[name];
+}
+
+function setField(r, name, v) {
+  checkField(r, name);
+  r[name] = v;
+}
+
+// Conditions must be real yes/no values. Nothing else counts as true or false.
+function chk(v) {
+  if (typeof v !== 'boolean') fail({ en: `I need yes or no (true or false) here, but got ${show(v)}`, ur: `Yahan sach ya jhoot chahiye, lekin ${showUr(v)} mila` });
+  return v;
+}
+
+function needNumbers(a, b, op) {
+  if (typeof a !== 'number' || typeof b !== 'number') {
+    fail({ en: `"${op}" needs two numbers, but got ${show(a)} and ${show(b)}`, ur: `"${op}" ko do number chahiye, lekin ${showUr(a)} aur ${showUr(b)} mila` });
+  }
+}
+
+function add(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a + b;
+  const plain = (x) => typeof x === 'string' || typeof x === 'number';
+  if ((typeof a === 'string' || typeof b === 'string') && plain(a) && plain(b)) {
+    return String(a) + String(b);
+  }
+  return fail({ en: `"+" cannot join ${show(a)} and ${show(b)}`, ur: `"+" ${showUr(a)} aur ${showUr(b)} ko nahi jod sakta` });
+}
+
+function sub(a, b) {
+  needNumbers(a, b, '-');
+  return a - b;
+}
+
+function mul(a, b) {
+  needNumbers(a, b, '*');
+  return a * b;
+}
+
+function div(a, b) {
+  needNumbers(a, b, '/');
+  if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
+  return a / b;
+}
+
+function mod(a, b) {
+  needNumbers(a, b, '%');
+  if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
+  return a % b;
+}
+
+function neg(a) {
+  if (typeof a !== 'number') fail({ en: `"-" needs a number, but got ${show(a)}`, ur: `"-" ko number chahiye, lekin ${showUr(a)} mila` });
+  return -a;
+}
+
+function not(a) {
+  return !chk(a);
+}
+
+function eq(a, b) {
+  return a === b;
+}
+
+function ne(a, b) {
+  return a !== b;
+}
+
+function needOrdered(a, b, op) {
+  const ok = (typeof a === 'number' && typeof b === 'number') || (typeof a === 'string' && typeof b === 'string');
+  if (!ok) fail({ en: `"${op}" needs two numbers (or two texts), but got ${show(a)} and ${show(b)}`, ur: `"${op}" ko do number (ya do text) chahiye, lekin ${showUr(a)} aur ${showUr(b)} mila` });
+}
+
+function lt(a, b) {
+  needOrdered(a, b, '<');
+  return a < b;
+}
+
+function le(a, b) {
+  needOrdered(a, b, '<=');
+  return a <= b;
+}
+
+function gt(a, b) {
+  needOrdered(a, b, '>');
+  return a > b;
+}
+
+function ge(a, b) {
+  needOrdered(a, b, '>=');
+  return a >= b;
+}
+
+// Operator name (used by bytecode and by the JS backend) -> function.
+const O = {
+  CHK: chk, NEG: neg, NOT: not,
+  ADD: add, SUB: sub, MUL: mul, DIV: div, MOD: mod,
+  EQ: eq, NE: ne, LT: lt, LE: le, GT: gt, GE: ge,
+};
+
+// Source operator -> operator name.
+const OP_OF = {
+  '+': 'ADD', '-': 'SUB', '*': 'MUL', '/': 'DIV', '%': 'MOD',
+  '==': 'EQ', '!=': 'NE', '<': 'LT', '<=': 'LE', '>': 'GT', '>=': 'GE',
+};
+
+return { isRecord, show, showUr, getField, setField, chk, add, sub, mul, div, mod, neg, not, eq, ne, lt, le, gt, ge, O, OP_OF };
+})();
+const M_sprites_js = (function () {
+const { MgError } = M_errors_js;
+const { isRecord, show, showUr } = M_ops_js;
+// Sprites: small pictures written as text in the program. Each letter is a color from the
+// color record, and a dot is see-through. No image files are needed.
+
+
+
+
+const MAX_SIDE = 64;
+const MAX_SPRITES = 500;
+const MAX_FRAMES = 16;
+
+// A blank line separates the pictures (frames) of one animated sprite.
+const BLANK_LINE = /\n\s*\n/;
+
+function checkPalette(palette, name) {
+  if (!isRecord(palette)) {
+    throw new MgError({ en: `"${name}" needs a record of colors for value 2, like { a: "red" }, but got ${show(palette)}`, ur: `"${name}" ko value 2 mein rang ka record chahiye, jaise { a: "red" }, lekin ${showUr(palette)} mila` });
+  }
+}
+
+// Turns one grid like "ab.\n.ba" into rows of colors. A dot becomes null (see-through).
+function buildFrame(grid, palette) {
+  const rows = grid.replace(/\r/g, '').split('\n');
+  if (rows.length > 1 && rows[rows.length - 1] === '') rows.pop();
+  if (rows[0] === '') {
+    throw new MgError({ en: '"sprite" needs at least one row of letters, with rows separated by a new line', ur: '"sprite" ko kam se kam ek row ke akshar chahiye, rows ke beech nayi line ke saath' });
+  }
+  const width = [...rows[0]].length;
+  if (rows.length > MAX_SIDE || width > MAX_SIDE) {
+    throw new MgError({ en: `A sprite can be at most ${MAX_SIDE} by ${MAX_SIDE} letters, but this one is ${width} by ${rows.length}`, ur: `Sprite zyada se zyada ${MAX_SIDE} by ${MAX_SIDE} akshar ka ho sakta hai, lekin ye ${width} by ${rows.length} hai` });
+  }
+  const cells = rows.map((row, r) => {
+    const chars = [...row];
+    if (chars.length !== width) {
+      throw new MgError({ en: `Row ${r + 1} of the sprite is ${chars.length} letters wide, but row 1 is ${width}`, ur: `Sprite ki row ${r + 1} ${chars.length} akshar chaudi hai, lekin row 1 ${width} akshar ki hai` });
+    }
+    return chars.map((ch) => {
+      if (ch === '.') return null;
+      if (!Object.prototype.hasOwnProperty.call(palette, ch)) {
+        throw new MgError({ en: `The sprite uses "${ch}", but the color record has no field "${ch}"`, ur: `Sprite mein "${ch}" use hua hai, lekin rang ke record mein field "${ch}" nahi hai` });
+      }
+      const color = palette[ch];
+      if (typeof color !== 'string') {
+        throw new MgError({ en: `The color for "${ch}" must be text, like "red"`, ur: `"${ch}" ka rang text mein hona chahiye, jaise "red"` });
+      }
+      return color;
+    });
+  });
+  return { width, height: rows.length, cells };
+}
+
+// One picture. Its shape is { width, height, cells, frames }, where frames has one entry.
+function buildSprite(grid, palette) {
+  checkPalette(palette, 'sprite');
+  if (BLANK_LINE.test(grid.replace(/\r/g, ''))) {
+    throw new MgError({ en: '"sprite" makes one picture. For more than one frame, use "animSprite" and put a blank line between the pictures', ur: '"sprite" ek hi tasveer banata hai. Ek se zyada frames ke liye "animSprite" use karein, aur tasveeron ke beech khali line rakhein' });
+  }
+  const frame = buildFrame(grid, palette);
+  return { width: frame.width, height: frame.height, cells: frame.cells, frames: [frame.cells] };
+}
+
+// Several pictures of the same size, one after another with a blank line between them.
+// The first picture is also used by drawSprite and tileAt.
+function buildAnimation(grid, palette) {
+  checkPalette(palette, 'animSprite');
+  const parts = grid.replace(/\r/g, '').split(BLANK_LINE);
+  if (parts.length < 2) {
+    throw new MgError({ en: '"animSprite" needs at least two pictures, with a blank line between them. For one picture use "sprite"', ur: '"animSprite" ko kam se kam do tasveeren chahiye, beech mein khali line ke saath. Ek tasveer ke liye "sprite" use karein' });
+  }
+  if (parts.length > MAX_FRAMES) {
+    throw new MgError({ en: `An animated sprite can have at most ${MAX_FRAMES} frames, but this one has ${parts.length}`, ur: `Animated sprite mein zyada se zyada ${MAX_FRAMES} frames ho sakte hain, lekin is mein ${parts.length} hain` });
+  }
+  const frames = parts.map((part) => buildFrame(part, palette));
+  const { width, height } = frames[0];
+  frames.forEach((f, i) => {
+    if (f.width !== width || f.height !== height) {
+      throw new MgError({ en: `Frame ${i + 1} of the sprite is ${f.width} by ${f.height} letters, but frame 1 is ${width} by ${height}`, ur: `Sprite ka frame ${i + 1} ${f.width} by ${f.height} akshar ka hai, lekin frame 1 ${width} by ${height} ka hai` });
+    }
+  });
+  return { width, height, cells: frames[0].cells, frames: frames.map((f) => f.cells) };
+}
+
+return { MAX_SIDE, MAX_SPRITES, MAX_FRAMES, buildSprite, buildAnimation };
+})();
+const M_sounds_js = (function () {
+
+// Named sound effects. Each one is a short list of tones: [frequency in Hz, length in ms,
+// wave shape]. A frequency of 0 is a pause. Names are checked even when there is no sound
+// support, so a typo shows up in the logic tests too.
+
+const SOUNDS = {
+  coin: [[988, 70, 'square'], [1319, 110, 'square']],
+  jump: [[330, 50, 'square'], [494, 50, 'square'], [659, 80, 'square']],
+  shoot: [[1400, 35, 'square'], [700, 50, 'square']],
+  hit: [[220, 90, 'sawtooth'], [110, 140, 'sawtooth']],
+  explode: [[160, 120, 'sawtooth'], [0, 30, 'square'], [80, 220, 'sawtooth']],
+  win: [[523, 90, 'triangle'], [659, 90, 'triangle'], [784, 180, 'triangle']],
+  over: [[392, 160, 'triangle'], [330, 160, 'triangle'], [262, 320, 'triangle']],
+  click: [[600, 25, 'sine']],
+};
+
+function soundNames() {
+  return Object.keys(SOUNDS);
+}
+
+// Plays the tones one after another on a WebAudio-style context. Errors are the caller's job.
+function playTones(audio, tones, volume = 0.12) {
+  let t = audio.currentTime;
+  for (const [freq, ms, wave] of tones) {
+    const len = ms / 1000;
+    if (freq > 0) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = wave;
+      osc.frequency.value = freq;
+      gain.gain.value = volume;
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + len);
+    }
+    t += len;
+  }
+}
+
+return { SOUNDS, soundNames, playTones };
+})();
+const M_portal_js = (function () {
+
+// Browser helpers for the single-file page, used when a game is put on a web portal:
+//  - safeStorage: saved settings and best score. Uses localStorage when the browser allows it,
+//    and keeps values in memory when it does not (blocked storage in an iframe, full storage).
+//  - createHooks: the portal hook layer. It calls the page's own functions (window.MirzaHooks)
+//    for gameplay start and stop, game over, and ad breaks. With nothing set, every hook does
+//    nothing. A hook that throws never stops the game.
+//  - createAudioGate: sound starts only after the first tap, click or key press on the page.
+//  - watchFocus: tells the page when the tab or the frame is left, so the game can pause.
+// This file has no imports, so the page can include it as it is (see bundle.js).
+
+// Keys the page takes over: the game keys, plus keys that would scroll or jump the page.
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Space'];
+const PAGE_KEYS = ['PageUp', 'PageDown', 'Home', 'End'];
+
+// How long an ad break may hold the game if the page never says it is done (milliseconds).
+const AD_MAX_MS = 60000;
+
+// Names the hook object may have. Anything else is ignored.
+const HOOK_NAMES = ['gameplayStart', 'gameplayStop', 'gameOver', 'adBreak'];
+
+// Storage kept in this page only. Lasts until the page is closed.
+function memoryStorage() {
+  const data = new Map();
+  return {
+    kind: 'memory',
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => { data.set(k, String(v)); },
+    removeItem: (k) => { data.delete(k); },
+  };
+}
+
+// The browser's localStorage when it works. If reading or writing fails (or the browser blocks
+// storage), values go to memory instead, and the game keeps running with the same API.
+function safeStorage(win) {
+  const mem = new Map();
+  let ls = null;
+  try {
+    const real = win ? win.localStorage : null;
+    if (real) {
+      real.setItem('__mirza_probe__', '1');
+      real.removeItem('__mirza_probe__');
+      ls = real;
+    }
+  } catch {
+    ls = null;
+  }
+  if (!ls) return memoryStorage();
+  return {
+    kind: 'local',
+    getItem(k) {
+      if (mem.has(k)) return mem.get(k);
+      try {
+        return ls.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    setItem(k, v) {
+      try {
+        ls.setItem(k, String(v));
+        mem.delete(k);
+      } catch {
+        mem.set(k, String(v));
+      }
+    },
+    removeItem(k) {
+      mem.delete(k);
+      try {
+        ls.removeItem(k);
+      } catch {
+        // nothing else to clear
+      }
+    },
+  };
+}
+
+// source: the object the page's hook block sets (window.MirzaHooks), or null.
+// schedule(fn, ms) is used for the ad-break timeout; it defaults to setTimeout.
+function createHooks(source, schedule = (fn, ms) => setTimeout(fn, ms)) {
+  const fnOf = (name) => (source && HOOK_NAMES.includes(name) && typeof source[name] === 'function' ? source[name] : null);
+  const call = (name, ...args) => {
+    const f = fnOf(name);
+    if (!f) return;
+    try {
+      f.apply(source, args);
+    } catch {
+      // A broken portal hook must not stop the game. The game simply goes on.
+    }
+  };
+  return {
+    gameplayStart: () => call('gameplayStart'),
+    gameplayStop: () => call('gameplayStop'),
+    gameOver: (score) => call('gameOver', score),
+    // done() ends the break. It is called by the page's hook when the ad is over, skipped or
+    // failed. If the page never calls it, the game goes on after AD_MAX_MS.
+    adBreak(done) {
+      const f = fnOf('adBreak');
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        done();
+      };
+      if (!f) {
+        finish();
+        return;
+      }
+      schedule(finish, AD_MAX_MS);
+      try {
+        f.call(source, finish);
+      } catch {
+        finish();
+      }
+    },
+  };
+}
+
+// Audio waits for the first user gesture. The game sees a constructor: until unlock() is called,
+// making a context throws, and the game's sound calls then stay quiet (they already catch errors).
+function createAudioGate(Ctor) {
+  let unlocked = false;
+  let made = null;
+  function GatedAudio() {
+    if (!unlocked || typeof Ctor !== 'function') throw new Error('audio waits for a tap');
+    if (!made) made = new Ctor();
+    return made;
+  }
+  return {
+    Ctor: GatedAudio,
+    get unlocked() {
+      return unlocked;
+    },
+    // Call this inside the user's tap or key press. Browsers only allow audio to start then.
+    unlock() {
+      if (unlocked) return;
+      unlocked = true;
+      try {
+        if (!made && typeof Ctor === 'function') made = new Ctor();
+        if (made && typeof made.resume === 'function') made.resume();
+      } catch {
+        // the browser may refuse; sound then stays quiet
+      }
+    },
+  };
+}
+
+// Calls onAway() when the page is hidden or loses focus, and onBack() when it is shown again.
+// win and doc are the window and document (or stand-ins). Returns { stop() }.
+function watchFocus(win, doc, { onAway, onBack }) {
+  let away = false;
+  const leave = () => {
+    if (away) return;
+    away = true;
+    onAway();
+  };
+  const back = () => {
+    if (!away || (doc && doc.hidden)) return;
+    away = false;
+    onBack();
+  };
+  const onVisibility = () => (doc && doc.hidden ? leave() : back());
+  win.addEventListener('blur', leave);
+  win.addEventListener('focus', back);
+  if (doc) doc.addEventListener('visibilitychange', onVisibility);
+  return {
+    stop() {
+      if (win.removeEventListener) {
+        win.removeEventListener('blur', leave);
+        win.removeEventListener('focus', back);
+      }
+      if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', onVisibility);
+    },
+  };
+}
+
+// Text for the error screen. A Mirza error has its own friendly text (with the line); any other
+// error gets a plain sentence, so no internal error text reaches the player.
+function errorScreenText(err) {
+  if (err && typeof err.format === 'function') return err.format();
+  return 'The game stopped because something went wrong. Reload the page to play again.\nGame ruk gaya. Page reload karke phir se khelein.';
+}
+
+return { GAME_KEYS, PAGE_KEYS, AD_MAX_MS, HOOK_NAMES, memoryStorage, safeStorage, createHooks, createAudioGate, watchFocus, errorScreenText };
+})();
+const M_game_js = (function () {
+const { MgError } = M_errors_js;
+const { show, isRecord, showUr } = M_ops_js;
+const { buildSprite, buildAnimation, MAX_SPRITES } = M_sprites_js;
+const { SOUNDS, soundNames, playTones } = M_sounds_js;
+// Game API: the built-in functions a program can call, drawing on a canvas-like
+// context, keyboard and pointer input, seeded random numbers, sound, the saved best
+// score, and deterministic record and replay of every frame's input.
+
+
+
+
+
+
+const WIDTH = 320;
+const HEIGHT = 400;
+const STEP_MS = 1000 / 60;
+const BEST_KEY = 'mirza-best';
+const MAX_RANGE = 100000;
+// Particles: the most dots alive at once, the most one burst can make, and the longest life.
+const MAX_PARTICLES = 300;
+const MAX_BURST = 60;
+const MAX_LIFE = 120;
+
+// Small, fast, seeded generator (mulberry32). Same seed gives the same numbers every time.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const WANT = { n: 'a number', s: 'some text', l: 'a list' };
+const WANT_UR = { n: 'ek number', s: 'kuch text', l: 'ek list' };
+
+function checkArg(name, kind, v, i) {
+  if (kind === 'a') return;
+  const ok = kind === 'n' ? typeof v === 'number' : kind === 's' ? typeof v === 'string' : Array.isArray(v);
+  if (!ok) {
+    throw new MgError({ en: `"${name}" needs ${WANT[kind]} for value ${i + 1}, but got ${show(v)}`, ur: `"${name}" ko value ${i + 1} ke liye ${WANT_UR[kind]} chahiye, lekin ${showUr(v)} mila` });
+  }
+}
+
+function fmt(v) {
+  if (Array.isArray(v)) return `[${v.map(fmt).join(', ')}]`;
+  if (v === undefined) return 'nothing';
+  if (isRecord(v)) {
+    const keys = Object.keys(v);
+    return keys.length ? `{ ${keys.map((k) => `${k}: ${fmt(v[k])}`).join(', ')} }` : '{}';
+  }
+  return String(v);
+}
+
+function index(list, i, name) {
+  if (!Number.isInteger(i) || i < 0 || i >= list.length) {
+    throw new MgError({ en: `"${name}" position ${i} is outside the list (its size is ${list.length})`, ur: `"${name}" ki position ${i} list se bahar hai (list ka size ${list.length} hai)` });
+  }
+  return i;
+}
+
+// [name, argument kinds (a = any, n = number, s = text, l = list), implementation]
+const DEFS = [
+  ['print', 'a', (g, v) => g.print(fmt(v))],
+  ['clear', 's', (g, c) => g.clear(c)],
+  ['rect', 'nnnns', (g, x, y, w, h, c) => g.rect(x, y, w, h, c)],
+  ['circle', 'nnns', (g, x, y, r, c) => g.circle(x, y, r, c)],
+  ['text', 'snns', (g, s, x, y, c) => g.text(s, x, y, c)],
+  ['keyDown', 's', (g, k) => g.keys.has(k)],
+  ['pointerX', '', (g) => g.pointer.x],
+  ['pointerY', '', (g) => g.pointer.y],
+  ['pointerDown', '', (g) => g.pointer.down],
+  ['hit', 'nnnnnnnn', (g, ax, ay, aw, ah, bx, by, bw, bh) =>
+    ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah],
+  ['near', 'nnnnn', (g, ax, ay, bx, by, r) => (ax - bx) ** 2 + (ay - by) ** 2 <= r * r],
+  ['rand', '', (g) => g.random()],
+  ['randInt', 'nn', (g, lo, hi) => {
+    const a = Math.ceil(lo);
+    const b = Math.floor(hi);
+    if (b < a) throw new MgError({ en: '"randInt" needs the smaller number first', ur: '"randInt" ko pehle chhota number chahiye' });
+    return a + Math.floor(g.random() * (b - a + 1));
+  }],
+  ['beep', 'nn', (g, freq, ms) => g.beep(freq, ms)],
+  ['sound', 's', (g, name) => g.sound(name)],
+  ['sprite', 'sa', (g, grid, palette) => g.addSprite(grid, palette)],
+  ['animSprite', 'sa', (g, grid, palette) => g.addAnimSprite(grid, palette)],
+  ['drawSprite', 'nnnn', (g, n, x, y, scale) => g.drawSprite(n, x, y, scale)],
+  ['drawFrame', 'nnnnn', (g, n, f, x, y, scale) => g.drawFrame(n, f, x, y, scale)],
+  ['animFrame', 'nn', (g, n, every) => g.animFrame(n, every)],
+  ['spriteFrames', 'n', (g, n) => g.spriteOf(n, 'spriteFrames').frames.length],
+  ['spriteWidth', 'n', (g, n) => g.spriteOf(n, 'spriteWidth').width],
+  ['spriteHeight', 'n', (g, n) => g.spriteOf(n, 'spriteHeight').height],
+  ['tileAt', 'nnn', (g, n, col, row) => {
+    const color = g.spriteOf(n, 'tileAt').cells[row]?.[col];
+    return typeof color === 'string' ? color : '';
+  }],
+  ['bestScore', '', (g) => g.best()],
+  ['saveBest', 'n', (g, n) => g.saveBest(n)],
+  ['ease', 'nnn', (g, a, b, t) => a + (b - a) * (1 - (1 - Math.min(1, Math.max(0, t))) ** 3)],
+  ['shake', 'n', (g, amount) => g.shake(amount)],
+  ['range', 'nn', (g, from, to) => {
+    const lo = Math.ceil(from);
+    const hi = Math.ceil(to);
+    if (hi - lo > MAX_RANGE) {
+      throw new MgError({ en: `"range" can make at most ${MAX_RANGE} numbers, but this would make ${hi - lo}`, ur: `"range" zyada se zyada ${MAX_RANGE} numbers bana sakta hai, lekin ye ${hi - lo} banata` });
+    }
+    const out = [];
+    for (let i = lo; i < hi; i++) out.push(i);
+    return out;
+  }],
+  ['frameCount', '', (g) => g.frames],
+  // Portal events: they only tell the page's hooks something; the game itself does not change.
+  ['reportGameOver', 'n', (g, score) => g.gameOver(score)],
+  ['adBreak', '', (g) => g.requestAdBreak()],
+  ['burst', 'nnsnn', (g, x, y, color, count, life) => g.burst(x, y, color, count, life)],
+  ['particleCount', '', (g) => g.particles.length],
+  ['_loopSize', 'a', (g, v) => {
+    if (!Array.isArray(v)) throw new MgError({ en: `The loop after "in" needs a list, but got ${show(v)}`, ur: `"mein" ke baad loop ko list chahiye, lekin ${showUr(v)} mila` });
+    return v.length;
+  }],
+  ['clamp', 'nnn', (g, v, lo, hi) => Math.min(hi, Math.max(lo, v))],
+  ['min', 'nn', (g, a, b) => Math.min(a, b)],
+  ['max', 'nn', (g, a, b) => Math.max(a, b)],
+  ['abs', 'n', (g, v) => Math.abs(v)],
+  ['sign', 'n', (g, v) => (v > 0 ? 1 : v < 0 ? -1 : 0)],
+  ['distance', 'nnnn', (g, ax, ay, bx, by) => Math.hypot(ax - bx, ay - by)],
+  ['inside', 'nnnnnn', (g, px, py, x, y, w, h) => px >= x && px < x + w && py >= y && py < y + h],
+  ['timerSet', 'sn', (g, name, frames) => g.timerSet(name, frames)],
+  ['timerLeft', 's', (g, name) => g.timerLeft(name)],
+  ['timerDone', 's', (g, name) => g.timerLeft(name) <= 0],
+  ['currentScene', '', (g) => (g.vm ? g.vm.sceneName() : '')],
+  ['newList', '', () => []],
+  ['push', 'la', (g, l, v) => {
+    l.push(v);
+  }],
+  ['size', 'l', (g, l) => l.length],
+  ['at', 'ln', (g, l, i) => l[index(l, i, 'at')]],
+  ['setAt', 'lna', (g, l, i, v) => {
+    l[index(l, i, 'setAt')] = v;
+  }],
+  ['removeLast', 'l', (g, l) => {
+    if (l.length === 0) throw new MgError({ en: '"removeLast" needs a list that is not empty', ur: '"removeLast" ko aisi list chahiye jo khali na ho' });
+    l.pop();
+  }],
+  // Lists: take a value out, look for a value, sort and shuffle. Shuffle uses the seeded random numbers.
+  ['popLast', 'l', (g, l) => {
+    if (l.length === 0) throw new MgError({ en: '"popLast" needs a list that is not empty', ur: '"popLast" ko aisi list chahiye jo khali na ho' });
+    return l.pop();
+  }],
+  ['removeAt', 'ln', (g, l, i) => {
+    index(l, i, 'removeAt');
+    return l.splice(i, 1)[0];
+  }],
+  ['contains', 'la', (g, l, v) => l.includes(v)],
+  ['sort', 'l', (g, l) => {
+    const numbers = l.every((v) => typeof v === 'number');
+    const texts = l.every((v) => typeof v === 'string');
+    if (!numbers && !texts) {
+      throw new MgError({ en: '"sort" needs a list of numbers, or a list of texts (not a mix)', ur: '"sort" ko ya numbers ki list chahiye, ya texts ki list (mix nahi)' });
+    }
+    l.sort(numbers ? (a, b) => a - b : (a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  }],
+  ['shuffle', 'l', (g, l) => {
+    for (let i = l.length - 1; i > 0; i--) {
+      const j = Math.floor(g.random() * (i + 1));
+      [l[i], l[j]] = [l[j], l[i]];
+    }
+  }],
+  // Texts: length, and joining a list of numbers or texts with a separator.
+  ['textLength', 's', (g, s) => s.length],
+  ['join', 'ls', (g, l, sep) => {
+    if (!l.every((v) => typeof v === 'number' || typeof v === 'string')) {
+      throw new MgError({ en: '"join" needs a list of numbers or texts', ur: '"join" ko numbers ya texts ki list chahiye' });
+    }
+    return l.map(String).join(sep);
+  }],
+  // Numbers: rounding, square root and the sine and cosine (in radians).
+  ['floor', 'n', (g, v) => Math.floor(v)],
+  ['ceil', 'n', (g, v) => Math.ceil(v)],
+  ['round', 'n', (g, v) => Math.round(v)],
+  ['sqrt', 'n', (g, v) => {
+    if (v < 0) throw new MgError({ en: `"sqrt" needs a number of 0 or more, but got ${v}`, ur: `"sqrt" ko 0 ya usse zyada ka number chahiye, lekin ${v} mila` });
+    return Math.sqrt(v);
+  }],
+  ['sin', 'n', (g, v) => Math.sin(v)],
+  ['cos', 'n', (g, v) => Math.cos(v)],
+];
+
+const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));
+
+// Name -> number of values. The resolver uses this to check every call.
+const BUILTINS = new Map(DEFS.map(([name, sig]) => [name, sig.length]));
+
+class Game {
+  constructor({
+    ctx = null,
+    width = WIDTH,
+    height = HEIGHT,
+    seed = 1,
+    storage = null,
+    reducedMotion = false,
+    audioCtor = null,
+    onPrint = null,
+    muted = false,
+    hooks = null,
+  } = {}) {
+    this.ctx = ctx;
+    this.width = width;
+    this.height = height;
+    this.seed = seed;
+    this.random = mulberry32(seed);
+    this.storage = storage;
+    this.reducedMotion = reducedMotion;
+    this.audioCtor = audioCtor;
+    this.onPrint = onPrint;
+    this.audio = null;
+    this.muted = muted; // when true, beep() and sound() stay quiet (the game logic is the same)
+    this.bestMem = 0;
+    this.keys = new Set();
+    this.pointer = { x: 0, y: 0, down: false };
+    this.pendingKeys = [];
+    this.pendingTouches = 0;
+    this.frames = 0;
+    this.shakeAmount = 0;
+    this.recording = null;
+    this.timers = new Map(); // name -> frame number when the timer ends
+    this.sprites = []; // sprites made by sprite(), numbered from 0
+    this.particles = []; // dots made by burst(), alive until their life runs out
+    this.vm = null;
+    this.hooks = hooks; // portal hooks (see web/portal.js): gameOver(score), adBreak(done)
+    this.adRequested = false; // set by adBreak(); the loop takes it and shows the ad break
+  }
+
+  // The game reports that it is over. Only the page's hook reacts; the game logic is the same.
+  gameOver(score) {
+    if (this.hooks && typeof this.hooks.gameOver === 'function') this.hooks.gameOver(score);
+  }
+
+  // The game asks for a natural break (for example between levels). The loop pauses for it.
+  requestAdBreak() {
+    this.adRequested = true;
+  }
+
+  addSprite(grid, palette) {
+    return this.keepSprite(buildSprite(grid, palette));
+  }
+
+  addAnimSprite(grid, palette) {
+    return this.keepSprite(buildAnimation(grid, palette));
+  }
+
+  keepSprite(sp) {
+    if (this.sprites.length >= MAX_SPRITES) {
+      throw new MgError({ en: `A game can make at most ${MAX_SPRITES} sprites. Make each sprite once at the top, not inside every frame`, ur: `Ek game mein zyada se zyada ${MAX_SPRITES} sprites ban sakte hain. Har sprite upar ek baar banayein, every frame ke andar nahi` });
+    }
+    this.sprites.push(sp);
+    return this.sprites.length - 1;
+  }
+
+  spriteOf(n, name) {
+    if (!Number.isInteger(n) || n < 0 || n >= this.sprites.length) {
+      throw new MgError({ en: `"${name}" needs a sprite made with sprite(), but there is no sprite number ${n}`, ur: `"${name}" ko sprite() se bana hua sprite chahiye, lekin sprite number ${n} nahi hai` });
+    }
+    return this.sprites[n];
+  }
+
+  drawSprite(n, x, y, scale) {
+    this.drawCells(this.spriteOf(n, 'drawSprite').cells, x, y, scale, 'drawSprite');
+  }
+
+  // Draws one picture of an animated sprite. The frame number wraps, so 5 on a 4-frame sprite is frame 1.
+  drawFrame(n, f, x, y, scale) {
+    const sp = this.spriteOf(n, 'drawFrame');
+    const k = sp.frames.length;
+    const i = ((Math.floor(f) % k) + k) % k;
+    this.drawCells(sp.frames[i], x, y, scale, 'drawFrame');
+  }
+
+  // Which picture to show now: it changes every `every` frames and goes round again at the end.
+  animFrame(n, every) {
+    const sp = this.spriteOf(n, 'animFrame');
+    if (!(every >= 1)) {
+      throw new MgError({ en: '"animFrame" needs a gap of 1 or more frames, like 6 for a new picture every 6 frames', ur: '"animFrame" ko 1 ya usse zyada frames ka gap chahiye, jaise har 6 frames par nayi tasveer ke liye 6' });
+    }
+    return Math.floor(this.frames / every) % sp.frames.length;
+  }
+
+  drawCells(cells, x, y, scale, name) {
+    if (scale < 1) throw new MgError({ en: `"${name}" needs a scale of 1 or more`, ur: `"${name}" ko scale 1 ya usse zyada chahiye` });
+    if (!this.ctx) return;
+    const o = this.offset();
+    cells.forEach((row, r) => row.forEach((color, c) => {
+      if (color === null) return;
+      this.ctx.fillStyle = color;
+      this.ctx.fillRect(x + o + c * scale, y + o + r * scale, scale, scale);
+    }));
+  }
+
+  attach(vm) {
+    this.vm = vm;
+  }
+
+  // A burst of dots from (x, y). Each dot gets a random speed and direction from the seeded
+  // random numbers, so the same run always makes the same dots. Too many dots are cut down:
+  // at most MAX_BURST per burst, and MAX_PARTICLES alive at once. Life is in frames.
+  burst(x, y, color, count, life) {
+    const room = MAX_PARTICLES - this.particles.length;
+    const n = Math.max(0, Math.min(Math.floor(count), MAX_BURST, room));
+    const max = Math.min(MAX_LIFE, Math.max(1, Math.floor(life)));
+    for (let i = 0; i < n; i++) {
+      this.particles.push({
+        x,
+        y,
+        vx: (this.random() * 2 - 1) * 2.5,
+        vy: (this.random() * 2 - 1) * 2.5 - 1,
+        life: max,
+        max,
+        color,
+      });
+    }
+  }
+
+  // Moves every dot one frame and drops the ones whose life is over.
+  stepParticles() {
+    if (this.particles.length === 0) return;
+    for (const p of this.particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08;
+      p.life -= 1;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+  }
+
+  // Draws the dots on top of the frame. With reduced motion they are still counted and moved
+  // (so the game stays the same), but not drawn.
+  drawParticles() {
+    if (!this.ctx || this.reducedMotion || this.particles.length === 0) return;
+    const c = this.ctx;
+    const o = this.offset();
+    for (const p of this.particles) {
+      c.globalAlpha = p.life / p.max;
+      c.fillStyle = p.color;
+      c.fillRect(p.x + o, p.y + o, 3, 3);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // A new scene starts with no dots left over from the old one.
+  clearParticles() {
+    this.particles = [];
+  }
+
+  timerSet(name, frames) {
+    this.timers.set(name, this.frames + Math.max(0, Math.ceil(frames)));
+  }
+
+  // Frames left on a timer. A timer that was never set has 0 frames left.
+  timerLeft(name) {
+    const end = this.timers.get(name);
+    return end === undefined ? 0 : Math.max(0, end - this.frames);
+  }
+
+  call(name, args) {
+    const def = TABLE.get(name);
+    if (!def) throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
+    [...def.sig].forEach((kind, i) => checkArg(name, kind, args[i], i));
+    return def.fn(this, ...args);
+  }
+
+  print(line) {
+    if (this.onPrint) this.onPrint(line);
+  }
+
+  offset() {
+    return this.shakeAmount > 0 ? Math.round(Math.sin(this.frames * 2.3) * this.shakeAmount) : 0;
+  }
+
+  clear(color) {
+    if (!this.ctx) return;
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(0, 0, this.width, this.height);
+  }
+
+  rect(x, y, w, h, color) {
+    if (!this.ctx) return;
+    const o = this.offset();
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(x + o, y + o, w, h);
+  }
+
+  circle(x, y, r, color) {
+    if (!this.ctx) return;
+    const o = this.offset();
+    const c = this.ctx;
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x + o, y + o, r, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  text(s, x, y, color) {
+    if (!this.ctx) return;
+    const o = this.offset();
+    this.ctx.fillStyle = color;
+    this.ctx.font = '16px monospace';
+    this.ctx.fillText(s, x + o, y + o);
+  }
+
+  best() {
+    try {
+      const v = Number(this.storage ? this.storage.getItem(BEST_KEY) : this.bestMem);
+      return Number.isFinite(v) ? v : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  saveBest(n) {
+    if (n <= this.best()) return;
+    this.bestMem = n;
+    try {
+      if (this.storage) this.storage.setItem(BEST_KEY, String(n));
+    } catch {
+      // Saving is optional: the game keeps working without storage.
+    }
+  }
+
+  // Turns all sound off or on. Only the sound changes; the game runs the same either way.
+  setMuted(flag) {
+    this.muted = Boolean(flag);
+  }
+
+  beep(freq, ms) {
+    // Sound is optional: with no audio support this does nothing.
+    if (this.muted) return;
+    try {
+      const Ctor = this.audioCtor || (typeof AudioContext !== 'undefined' ? AudioContext : null);
+      if (!Ctor) return;
+      this.audio = this.audio || new Ctor();
+      const osc = this.audio.createOscillator();
+      const gain = this.audio.createGain();
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      gain.connect(this.audio.destination);
+      osc.start();
+      osc.stop(this.audio.currentTime + ms / 1000);
+    } catch {
+      // ignored on purpose
+    }
+  }
+
+  // A named sound effect (see sounds.js). The name is checked even with no sound support.
+  sound(name) {
+    if (!Object.prototype.hasOwnProperty.call(SOUNDS, name)) {
+      throw new MgError({ en: `There is no sound named "${name}". Try one of: ${soundNames().join(', ')}`, ur: `"${name}" naam ki koi awaaz nahi hai. In mein se ek try karein: ${soundNames().join(', ')}` });
+    }
+    if (this.muted) return;
+    try {
+      const Ctor = this.audioCtor || (typeof AudioContext !== 'undefined' ? AudioContext : null);
+      if (!Ctor) return;
+      this.audio = this.audio || new Ctor();
+      playTones(this.audio, SOUNDS[name]);
+    } catch {
+      // Sound is optional: if the browser refuses, the game stays quiet and keeps running.
+    }
+  }
+
+  shake(amount) {
+    if (this.reducedMotion) return;
+    this.shakeAmount = Math.max(this.shakeAmount, Math.min(amount, 12));
+  }
+
+  start() {
+    this.vm.runMain();
+    this.vm.event('start', null);
+  }
+
+  press(name) {
+    if (!this.keys.has(name)) this.pendingKeys.push(name);
+    this.keys.add(name);
+  }
+
+  release(name) {
+    this.keys.delete(name);
+  }
+
+  setPointer(x, y, down) {
+    const was = this.pointer.down;
+    this.pointer = { x, y, down };
+    if (down && !was) this.pendingTouches++;
+  }
+
+  // One fixed step. Input that arrived since the last step is handled first.
+  tick() {
+    const entry = {
+      keys: this.pendingKeys,
+      touches: this.pendingTouches,
+      held: [...this.keys],
+      pointer: { ...this.pointer },
+    };
+    this.pendingKeys = [];
+    this.pendingTouches = 0;
+    if (this.recording) this.recording.push(entry);
+    this.advance(entry);
+  }
+
+  advance(entry) {
+    this.stepParticles();
+    for (const k of entry.keys) this.vm.event('key', k);
+    for (let i = 0; i < entry.touches; i++) this.vm.event('touch', null);
+    this.vm.event('frame', null);
+    this.frames++;
+    this.shakeAmount *= 0.85;
+    if (this.shakeAmount < 0.5) this.shakeAmount = 0;
+    this.drawParticles();
+  }
+
+  record() {
+    this.recording = [];
+    return this.recording;
+  }
+
+  replay(log) {
+    for (const entry of log) {
+      this.keys = new Set(entry.held);
+      this.pointer = { ...entry.pointer };
+      this.advance(entry);
+    }
+  }
+}
+
+// Browser loop: runs fixed steps against the screen clock. Returns a stop function.
+// While isPaused() is true no steps run, and the time that passes is not counted, so the
+// game carries on from the same frame when it is resumed.
+// onAdBreak(done) runs when the game called adBreak(). The steps stop until done() is called
+// (at once if the page has nothing to show), and the time in between is not counted.
+function startLoop(game, { onError = () => {}, isPaused = () => false, onAdBreak = null } = {}) {
+  let last = null;
+  let acc = 0;
+  let id = null;
+  let running = true;
+  let adHold = false;
+  const frame = (now) => {
+    if (!running) return;
+    if (last === null) last = now;
+    if (isPaused() || adHold) {
+      last = now;
+      acc = 0;
+      id = requestAnimationFrame(frame);
+      return;
+    }
+    acc += Math.min(250, now - last);
+    last = now;
+    try {
+      while (acc >= STEP_MS) {
+        game.tick();
+        acc -= STEP_MS;
+      }
+    } catch (err) {
+      running = false;
+      onError(err);
+      return;
+    }
+    if (game.adRequested) {
+      game.adRequested = false;
+      if (onAdBreak) {
+        adHold = true;
+        try {
+          onAdBreak(() => { adHold = false; });
+        } catch {
+          adHold = false;
+        }
+      }
+    }
+    id = requestAnimationFrame(frame);
+  };
+  id = requestAnimationFrame(frame);
+  return () => {
+    running = false;
+    if (id !== null) cancelAnimationFrame(id);
+  };
+}
+
+return { WIDTH, HEIGHT, STEP_MS, MAX_PARTICLES, MAX_BURST, MAX_LIFE, mulberry32, BUILTINS, Game, startLoop };
+})();
+const M_jsload_js = (function () {
+
+// Turns the JavaScript made by jsbackend.js into a backend object with the same shape as the VM:
+// { p, globals, sceneName(), runMain(), event(kind, key) }. This file has no imports, so it can be
+// copied into a single-file page as it is.
+// deps = { O, getField, setField, MgError } (from ops.js and errors.js). host = the Game.
+function loadJs(source, deps, host) {
+  const build = new Function(`${source}\nreturn build;`)();
+  return build(deps, host);
+}
+
+return { loadJs };
+})();
+const M_controls_js = (function () {
+
+// On-screen controls for the playground, for phones and touch screens.
+// The buttons send the same key names the keyboard sends (ArrowLeft, Space, Enter, ...), so a
+// program cannot tell a finger from a key. Plain DOM, no library, and no browser globals at
+// import time, so the tests can run them with a small DOM stand-in in Node.
+
+// Every key a button sends. "Jump / Fire" sends Space, which the examples use for jump and fire.
+const BUTTONS = [
+  { label: 'Left', key: 'ArrowLeft' },
+  { label: 'Right', key: 'ArrowRight' },
+  { label: 'Up', key: 'ArrowUp' },
+  { label: 'Down', key: 'ArrowDown' },
+  { label: 'Jump / Fire', key: 'Space' },
+  { label: 'Enter', key: 'Enter' },
+];
+
+// Smallest size of a touch target, in CSS pixels (the usual touch guideline).
+const MIN_TOUCH_PX = 44;
+
+// Saved on this device. Stored as "1" (on) or "0" (off).
+const PREF_MUTED = 'mirza-muted';
+
+// Reads a yes/no setting from storage. Missing storage or a refused read gives false.
+function readFlag(storage, key) {
+  try {
+    return storage ? storage.getItem(key) === '1' : false;
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(storage, key, on) {
+  try {
+    if (storage) storage.setItem(key, on ? '1' : '0');
+  } catch {
+    // Saving is optional: the setting then lasts only until the page is closed.
+  }
+}
+
+function sizeTarget(el) {
+  el.style.minWidth = `${MIN_TOUCH_PX}px`;
+  el.style.minHeight = `${MIN_TOUCH_PX}px`;
+  el.style.touchAction = 'none';
+}
+
+// Builds the buttons inside `root`. handlers:
+//   press(key) and release(key): called on touch start and touch end, for the key buttons
+//   togglePause() and toggleMute(): called on a tap of the Pause or Sound button
+// Returns { pauseButton, muteButton, setPaused(on), setMuted(on), buttonFor(key) }.
+// The caller keeps the paused and muted state; this only shows it.
+function mountControls(doc, root, handlers) {
+  const keyButtons = new Map();
+
+  for (const { label, key } of BUTTONS) {
+    const btn = doc.createElement('button');
+    btn.textContent = label;
+    btn.setAttribute('data-key', key);
+    sizeTarget(btn);
+    const down = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      handlers.press(key);
+    };
+    const up = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      handlers.release(key);
+    };
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('pointerleave', up);
+    btn.addEventListener('contextmenu', (e) => e && e.preventDefault && e.preventDefault());
+    keyButtons.set(key, btn);
+    root.appendChild(btn);
+  }
+
+  const pauseButton = doc.createElement('button');
+  pauseButton.textContent = 'Pause';
+  pauseButton.setAttribute('aria-pressed', 'false');
+  sizeTarget(pauseButton);
+  pauseButton.addEventListener('click', () => handlers.togglePause());
+  root.appendChild(pauseButton);
+
+  const muteButton = doc.createElement('button');
+  muteButton.textContent = 'Sound on';
+  muteButton.setAttribute('aria-pressed', 'false');
+  sizeTarget(muteButton);
+  muteButton.addEventListener('click', () => handlers.toggleMute());
+  root.appendChild(muteButton);
+
+  return {
+    pauseButton,
+    muteButton,
+    buttonFor: (key) => keyButtons.get(key) || null,
+    setPaused(on) {
+      pauseButton.textContent = on ? 'Resume' : 'Pause';
+      pauseButton.setAttribute('aria-pressed', on ? 'true' : 'false');
+    },
+    setMuted(on) {
+      muteButton.textContent = on ? 'Sound off' : 'Sound on';
+      muteButton.setAttribute('aria-pressed', on ? 'true' : 'false');
+    },
+  };
+}
+
+return { BUTTONS, MIN_TOUCH_PX, PREF_MUTED, readFlag, writeFlag, mountControls };
+})();
+const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"hopPic\",\"coinPic\",\"level\",\"platforms\",\"coins\",\"flag\",\"startX\",\"startY\",\"player\",\"score\",\"lives\"];\nconst SCENE_NAMES = [\"title\",\"play\",\"win\",\"over\"];\nconst SHAPES = [[\"a\"],[\"y\"],[\"x\",\"y\",\"w\",\"h\"],[\"x\",\"y\",\"vy\",\"ground\"],[\"x\",\"y\",\"w\"],[\"x\",\"y\",\"alive\"],[\"x\",\"y\",\"w\",\"h\"],[\"x\",\"y\",\"w\",\"h\"],[\"x\",\"y\",\"w\",\"h\"]];\nconst POS = [[6,1],[6,14],[7,1],[7,15],[9,1],[10,1],[10,17],[11,1],[11,13],[12,1],[13,1],[14,1],[15,1],[16,1],[17,1],[21,3],[26,3],[32,3],[32,15],[33,3],[33,11],[34,3],[34,8],[35,5],[36,5],[37,5],[38,5],[39,5],[40,5],[41,5],[42,5],[43,5],[44,5],[45,5],[46,5],[48,3],[48,8],[49,5],[50,5],[51,5],[52,5],[53,5],[54,5],[55,5],[56,5],[57,5],[58,5],[59,5],[60,5],[61,5],[62,5],[63,5],[65,3],[65,8],[66,5],[67,5],[68,5],[69,5],[70,5],[71,5],[72,5],[73,5],[74,5],[75,5],[76,5],[77,5],[78,5],[79,5],[80,5],[81,5],[82,5],[83,5],[85,3],[90,3],[91,3],[92,3],[93,3],[94,3],[99,10],[100,10],[101,10],[102,10],[107,3],[107,6],[108,12],[108,23],[108,25],[110,3],[110,6],[111,12],[111,23],[111,25],[113,10],[113,27],[113,14],[118,3],[118,7],[118,27],[118,58],[119,12],[119,18],[120,12],[121,5],[128,10],[128,26],[128,29],[128,15],[129,3],[129,26],[129,28],[130,10],[130,21],[130,32],[130,23],[131,10],[132,3],[132,13],[132,16],[133,5],[134,7],[134,17],[134,19],[134,28],[134,24],[134,41],[134,47],[134,53],[134,49],[134,43],[134,74],[134,69],[134,87],[134,89],[134,99],[134,94],[135,16],[135,22],[135,24],[136,16],[137,16],[141,3],[141,13],[141,15],[142,5],[142,19],[143,5],[144,5],[145,5],[151,3],[152,5],[152,10],[152,31],[152,41],[152,54],[152,59],[152,20],[153,9],[154,7],[154,21],[155,7],[156,7],[156,15],[156,17],[156,24],[156,26],[163,3],[163,21],[163,31],[163,47],[163,55],[163,63],[163,71],[163,10],[168,3],[169,3],[170,5],[170,10],[171,7],[171,13],[174,3],[179,3],[179,16],[179,27],[179,18],[179,6],[179,30],[180,5],[182,3],[186,3],[187,3],[188,5],[188,12],[188,17],[188,22],[190,3],[191,5],[191,10],[192,7],[192,26],[192,51],[192,56],[195,3],[195,13],[195,21],[195,29],[195,37],[196,3],[196,29],[196,39],[197,3],[197,17],[197,25],[197,44],[198,3],[198,17],[198,25],[198,40],[198,38],[199,3],[199,24],[199,22],[200,3],[200,8],[201,3],[201,6],[201,26],[202,5],[202,19],[210,5],[211,5],[212,5],[213,5],[214,5],[217,5],[220,5],[229,5],[230,5],[231,5],[232,5],[233,5],[234,5],[234,8],[235,7],[235,21],[236,7],[237,7],[237,16],[238,9],[240,9],[240,23],[241,9],[242,9],[245,5],[245,14],[246,7],[257,5],[258,5],[259,5],[259,19],[260,5],[260,20],[260,18],[261,5],[264,5],[267,5],[279,5],[280,5],[281,5],[281,19],[282,5],[282,20],[282,18],[283,5],[286,5],[289,5],[226,5],[253,5],[254,5],[273,5],[274,5],[275,5],[276,5]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined, g6 = undefined, g7 = undefined, g8 = undefined, g9 = undefined, g10 = undefined;\n  function main() {\ntk(5, 0);\ng0 = hc(\"sprite\", [\"..a..\\n.aaa.\\naaaaa\\na.a.a\", mk(0, [\"#38bdf8\"])], 1);\ntk(5, 2);\ng1 = hc(\"animSprite\", [\"..yy..\\n.yyyy.\\nyyyyyy\\n.yyyy.\\n..yy..\\n\\n...yy.\\n...yy.\\n...yy.\\n...yy.\\n...yy.\", mk(1, [\"#fde047\"])], 3);\ntk(2, 4);\ng2 = 1;\ntk(2, 5);\ng3 = hc(\"newList\", [], 6);\ntk(2, 7);\ng4 = hc(\"newList\", [], 8);\ntk(6, 9);\ng5 = mk(2, [0, 0, 20, 40]);\ntk(2, 10);\ng6 = 20;\ntk(2, 11);\ng7 = 360;\ntk(6, 12);\ng8 = mk(3, [20, 360, 0, true]);\ntk(2, 13);\ng9 = 0;\ntk(2, 14);\ng10 = 3;\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function un(fn, a, p) {\n    try { return fn(a); } catch (e) { throw locate(e, p); }\n  }\n  function bin(fn, a, b, p) {\n    try { return fn(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function gf(o, name, p) {\n    try { return getField(o, name); } catch (e) { throw locate(e, p); }\n  }\n  function sf(o, name, v, p) {\n    try { setField(o, name, v); } catch (e) { throw locate(e, p); }\n  }\n  function hc(name, args, p) {\n    try { return host.call(name, args); } catch (e) { throw locate(e, p); }\n  }\n  function mk(shape, vals) {\n    const r = Object.create(null);\n    const names = SHAPES[shape];\n    for (let i = 0; i \u003c names.length; i++) r[names[i]] = vals[i];\n    return r;\n  }\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp, l0, l1, l2) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(7, 15);\nhc(\"push\", [g3, mk(4, [l0, l1, l2])], 15);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0, l1) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(7, 16);\nhc(\"push\", [g4, mk(5, [l0, l1, true])], 16);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(2, 17);\ng3 = hc(\"newList\", [], 18);\ntk(2, 19);\ng4 = hc(\"newList\", [], 20);\ntk(4, 21);\nif (ck(bin(O.EQ, l0, 1, 22), 22)) {\ntk(2, 23);\ng6 = 20;\ntk(2, 24);\ng7 = 360;\ntk(5, 25);\nf0(25, 0, 372, 120);\ntk(5, 26);\nf0(26, 150, 372, 170);\ntk(5, 27);\nf0(27, 40, 326, 70);\ntk(5, 28);\nf0(28, 150, 290, 80);\ntk(5, 29);\nf0(29, 240, 250, 70);\ntk(4, 30);\nf1(30, 60, 310);\ntk(4, 31);\nf1(31, 170, 274);\ntk(4, 32);\nf1(32, 260, 234);\ntk(4, 33);\nf1(33, 200, 356);\ntk(6, 34);\ng5 = mk(6, [282, 210, 20, 40]);\n}\ntk(4, 35);\nif (ck(bin(O.EQ, l0, 2, 36), 36)) {\ntk(2, 37);\ng6 = 20;\ntk(2, 38);\ng7 = 348;\ntk(5, 39);\nf0(39, 0, 360, 90);\ntk(5, 40);\nf0(40, 120, 330, 70);\ntk(5, 41);\nf0(41, 220, 296, 80);\ntk(5, 42);\nf0(42, 130, 262, 60);\ntk(5, 43);\nf0(43, 20, 226, 80);\ntk(5, 44);\nf0(44, 150, 196, 70);\ntk(5, 45);\nf0(45, 240, 160, 70);\ntk(4, 46);\nf1(46, 40, 344);\ntk(4, 47);\nf1(47, 150, 314);\ntk(4, 48);\nf1(48, 240, 280);\ntk(4, 49);\nf1(49, 150, 246);\ntk(4, 50);\nf1(50, 40, 210);\ntk(6, 51);\ng5 = mk(7, [280, 120, 20, 40]);\n}\ntk(4, 52);\nif (ck(bin(O.EQ, l0, 3, 53), 53)) {\ntk(2, 54);\ng6 = 10;\ntk(2, 55);\ng7 = 356;\ntk(5, 56);\nf0(56, 0, 368, 70);\ntk(5, 57);\nf0(57, 100, 340, 60);\ntk(5, 58);\nf0(58, 200, 318, 50);\ntk(5, 59);\nf0(59, 120, 282, 50);\ntk(5, 60);\nf0(60, 140, 240, 60);\ntk(5, 61);\nf0(61, 250, 276, 60);\ntk(5, 62);\nf0(62, 262, 236, 50);\ntk(5, 63);\nf0(63, 190, 196, 60);\ntk(5, 64);\nf0(64, 110, 160, 60);\ntk(4, 65);\nf1(65, 30, 352);\ntk(4, 66);\nf1(66, 120, 324);\ntk(4, 67);\nf1(67, 220, 302);\ntk(4, 68);\nf1(68, 130, 266);\ntk(4, 69);\nf1(69, 270, 260);\ntk(4, 70);\nf1(70, 210, 180);\ntk(6, 71);\ng5 = mk(8, [130, 120, 20, 40]);\n}\ntk(2, 72);\nf4(72);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(2, 73);\ng2 = 1;\ntk(2, 74);\ng9 = 0;\ntk(2, 75);\ng10 = 3;\ntk(3, 76);\nf2(76, 1);\ntk(4, 77);\nhc(\"timerSet\", [\"banner\", 90], 77);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f4(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(3, 78);\nsf(g8, \"x\", g6, 78);\ntk(3, 79);\nsf(g8, \"y\", g7, 79);\ntk(3, 80);\nsf(g8, \"vy\", 0, 80);\ntk(3, 81);\nsf(g8, \"ground\", true, 81);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f5(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(3, 82);\nif (ck(hc(\"keyDown\", [\"ArrowLeft\"], 83), 83)) {\ntk(6, 84);\nsf(g8, \"x\", bin(O.SUB, gf(g8, \"x\", 85), 3, 86), 84);\n}\ntk(3, 87);\nif (ck(hc(\"keyDown\", [\"ArrowRight\"], 88), 88)) {\ntk(6, 89);\nsf(g8, \"x\", bin(O.ADD, gf(g8, \"x\", 90), 3, 91), 89);\n}\ntk(7, 92);\nsf(g8, \"x\", hc(\"clamp\", [gf(g8, \"x\", 93), 0, 305], 94), 92);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f6(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(11, 95);\nif (ck((ck((ck(hc(\"keyDown\", [\"Space\"], 96), 96) ? true : ck(hc(\"keyDown\", [\"ArrowUp\"], 97), 97)), 97) ? ck(gf(g8, \"ground\", 98), 98) : false), 98)) {\ntk(4, 99);\nsf(g8, \"vy\", un(O.NEG, 11, 100), 99);\ntk(3, 101);\nsf(g8, \"ground\", false, 101);\ntk(3, 102);\nhc(\"sound\", [\"jump\"], 102);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f7(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(8, 103);\nsf(g8, \"vy\", hc(\"min\", [bin(O.ADD, gf(g8, \"vy\", 104), 1, 105), 12], 106), 103);\ntk(5, 107);\nl0 = bin(O.ADD, gf(g8, \"y\", 108), 12, 109);\ntk(7, 110);\nsf(g8, \"y\", bin(O.ADD, gf(g8, \"y\", 111), gf(g8, \"vy\", 112), 113), 110);\ntk(3, 114);\nsf(g8, \"ground\", false, 114);\ntk(5, 115);\nif (ck(bin(O.GE, gf(g8, \"vy\", 116), 0, 117), 117)) {\ntk(2, 118);\nl1 = g3;\ntk(2, 118);\nl2 = 0;\nL1: while (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 118), 118), 118)) {\nC1: {\ntk(6, 118);\ntk(4, 118);\nl3 = hc(\"at\", [l1, l2], 118);\ntk(33, 119);\nif (ck((ck((ck((ck(bin(O.GT, bin(O.ADD, gf(g8, \"x\", 120), 15, 121), gf(l3, \"x\", 122), 123), 123) ? ck(bin(O.LT, gf(g8, \"x\", 124), bin(O.ADD, gf(l3, \"x\", 125), gf(l3, \"w\", 126), 127), 128), 128) : false), 128) ? ck(bin(O.LE, l0, gf(l3, \"y\", 129), 130), 130) : false), 130) ? ck(bin(O.GE, bin(O.ADD, gf(g8, \"y\", 131), 12, 132), gf(l3, \"y\", 133), 134), 134) : false), 134)) {\ntk(6, 135);\nsf(g8, \"y\", bin(O.SUB, gf(l3, \"y\", 136), 12, 137), 135);\ntk(3, 138);\nsf(g8, \"vy\", 0, 138);\ntk(3, 139);\nsf(g8, \"ground\", true, 139);\n}\n}\ntk(4, 118);\nl2 = bin(O.ADD, l2, 1, 118);\n}\n}\ntk(5, 140);\nif (ck(bin(O.GT, gf(g8, \"y\", 141), 400, 142), 142)) {\ntk(4, 143);\ng10 = bin(O.SUB, g10, 1, 144);\ntk(3, 145);\nhc(\"sound\", [\"hit\"], 145);\ntk(3, 146);\nhc(\"shake\", [4], 146);\ntk(2, 147);\nf4(147);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f8(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2;\ntk(2, 148);\nl0 = g4;\ntk(2, 148);\nl1 = 0;\nL2: while (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 148), 148), 148)) {\nC2: {\ntk(6, 148);\ntk(4, 148);\nl2 = hc(\"at\", [l0, l1], 148);\ntk(18, 149);\nif (ck((ck(gf(l2, \"alive\", 150), 150) ? ck(hc(\"hit\", [gf(g8, \"x\", 151), gf(g8, \"y\", 152), 15, 12, gf(l2, \"x\", 153), gf(l2, \"y\", 154), 12, 10], 155), 155) : false), 155)) {\ntk(3, 156);\nsf(l2, \"alive\", false, 156);\ntk(4, 157);\ng9 = bin(O.ADD, g9, 10, 158);\ntk(3, 159);\nhc(\"sound\", [\"coin\"], 159);\ntk(13, 160);\nhc(\"burst\", [bin(O.ADD, gf(l2, \"x\", 161), 6, 162), bin(O.ADD, gf(l2, \"y\", 163), 5, 164), \"gold\", 12, 30], 160);\n}\n}\ntk(4, 148);\nl1 = bin(O.ADD, l1, 1, 148);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f9(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(16, 165);\nreturn hc(\"hit\", [gf(g8, \"x\", 166), gf(g8, \"y\", 167), 15, 12, gf(g5, \"x\", 168), gf(g5, \"y\", 169), gf(g5, \"w\", 170), gf(g5, \"h\", 171)], 172);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f10(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 173);\nl0 = 0;\ntk(2, 174);\nl1 = g4;\ntk(2, 174);\nl2 = 0;\nL3: while (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 174), 174), 174)) {\nC3: {\ntk(6, 174);\ntk(4, 174);\nl3 = hc(\"at\", [l1, l2], 174);\ntk(3, 175);\nif (ck(gf(l3, \"alive\", 176), 176)) {\ntk(4, 177);\nl0 = bin(O.ADD, l0, 1, 178);\n}\n}\ntk(4, 174);\nl2 = bin(O.ADD, l2, 1, 174);\n}\ntk(2, 179);\nreturn l0;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f11(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(9, 180);\nif (ck(bin(O.GT, hc(\"sign\", [bin(O.SUB, gf(g5, \"x\", 181), gf(g8, \"x\", 182), 183)], 184), 0, 185), 185)) {\ntk(2, 186);\nreturn \"Flag is to the right\";\n}\ntk(2, 187);\nreturn \"Flag is to the left\";\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f12(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4, l5;\ntk(3, 188);\nhc(\"clear\", [\"#0f172a\"], 188);\ntk(2, 189);\nl0 = g3;\ntk(2, 189);\nl1 = 0;\nL4: while (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 189), 189), 189)) {\nC4: {\ntk(6, 189);\ntk(4, 189);\nl2 = hc(\"at\", [l0, l1], 189);\ntk(10, 190);\nhc(\"rect\", [gf(l2, \"x\", 191), gf(l2, \"y\", 192), gf(l2, \"w\", 193), 10, \"#475569\"], 190);\n}\ntk(4, 189);\nl1 = bin(O.ADD, l1, 1, 189);\n}\ntk(2, 194);\nl3 = g4;\ntk(2, 194);\nl4 = 0;\nL5: while (ck(bin(O.LT, l4, hc(\"_loopSize\", [l3], 194), 194), 194)) {\nC5: {\ntk(6, 194);\ntk(4, 194);\nl5 = hc(\"at\", [l3, l4], 194);\ntk(3, 195);\nif (ck(gf(l5, \"alive\", 196), 196)) {\ntk(11, 197);\nhc(\"drawFrame\", [g1, hc(\"animFrame\", [g1, 8], 198), gf(l5, \"x\", 199), gf(l5, \"y\", 200), 2], 197);\n}\n}\ntk(4, 194);\nl4 = bin(O.ADD, l4, 1, 194);\n}\ntk(11, 201);\nhc(\"rect\", [gf(g5, \"x\", 202), gf(g5, \"y\", 203), gf(g5, \"w\", 204), gf(g5, \"h\", 205), \"#facc15\"], 201);\ntk(8, 206);\nhc(\"drawSprite\", [g0, gf(g8, \"x\", 207), gf(g8, \"y\", 208), 3], 206);\ntk(12, 209);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Level \", g2, 210), \" of 3   Lives \", 211), g10, 212), 8, 20, \"white\"], 209);\ntk(12, 213);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Score \", g9, 214), \"   Best \", 215), hc(\"bestScore\", [], 216), 217), 8, 40, \"white\"], 213);\ntk(8, 218);\nhc(\"text\", [bin(O.ADD, \"Coins left \", f10(219), 220), 8, 60, \"white\"], 218);\ntk(6, 221);\nhc(\"text\", [f11(222), 8, 380, \"#94a3b8\"], 221);\ntk(5, 223);\nif (ck(bin(O.GT, hc(\"timerLeft\", [\"banner\"], 224), 0, 225), 225)) {\ntk(8, 226);\nhc(\"text\", [bin(O.ADD, \"Level \", g2, 227), 120, 180, \"white\"], 226);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(3, 228);\nhc(\"clear\", [\"#0f172a\"], 228);\ntk(6, 229);\nhc(\"text\", [\"Sky Hop\", 110, 150, \"white\"], 229);\ntk(6, 230);\nhc(\"text\", [\"Arrow keys move, Space jumps\", 40, 190, \"white\"], 230);\ntk(6, 231);\nhc(\"text\", [\"Reach the gold flag in 3 levels\", 30, 215, \"white\"], 231);\ntk(6, 232);\nhc(\"text\", [\"Enter or touch to start\", 55, 240, \"white\"], 232);\nreturn undefined;\n}\nfunction h1() {\ntk(1, 233);\npending = 1;\nreturn undefined;\n}\nfunction h2() {\ntk(1, 234);\npending = 1;\nreturn undefined;\n}\nfunction h3() {\ntk(2, 235);\nf5(235);\ntk(2, 236);\nf6(236);\ntk(2, 237);\nf7(237);\ntk(2, 238);\nf8(238);\ntk(2, 239);\nf12(239);\ntk(2, 240);\nif (ck(f9(241), 241)) {\ntk(4, 242);\ng9 = bin(O.ADD, g9, 100, 243);\ntk(3, 244);\nhc(\"sound\", [\"coin\"], 244);\ntk(4, 245);\nif (ck(bin(O.EQ, g2, 3, 246), 246)) {\ntk(1, 247);\npending = 2;\n} else {\ntk(4, 248);\ng2 = bin(O.ADD, g2, 1, 249);\ntk(3, 250);\nf2(250, g2);\ntk(4, 251);\nhc(\"timerSet\", [\"banner\", 90], 251);\n}\n}\ntk(4, 252);\nif (ck(bin(O.LE, g10, 0, 253), 253)) {\ntk(1, 254);\npending = 3;\n}\nreturn undefined;\n}\nfunction h4() {\ntk(3, 255);\nhc(\"clear\", [\"#0f172a\"], 255);\ntk(6, 256);\nhc(\"text\", [\"You reached the flag on all 3 levels\", 20, 150, \"white\"], 256);\ntk(8, 257);\nhc(\"text\", [bin(O.ADD, \"Score \", g9, 258), 100, 180, \"white\"], 257);\ntk(8, 259);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 260), 261), 100, 200, \"white\"], 259);\ntk(6, 262);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 262);\nreturn undefined;\n}\nfunction h5() {\ntk(1, 263);\npending = 1;\nreturn undefined;\n}\nfunction h6() {\ntk(1, 264);\npending = 1;\nreturn undefined;\n}\nfunction h7() {\ntk(3, 265);\nhc(\"clear\", [\"#0f172a\"], 265);\ntk(6, 266);\nhc(\"text\", [\"Game over\", 100, 150, \"white\"], 266);\ntk(8, 267);\nhc(\"text\", [bin(O.ADD, \"Score \", g9, 268), 100, 180, \"white\"], 267);\ntk(8, 269);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 270), 271), 100, 200, \"white\"], 269);\ntk(6, 272);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 272);\nreturn undefined;\n}\nfunction h8() {\ntk(1, 273);\npending = 1;\nreturn undefined;\n}\nfunction h9() {\ntk(1, 274);\npending = 1;\nreturn undefined;\n}\nfunction e0() {\n\nreturn undefined;\n}\nfunction e1() {\ntk(2, 275);\nf3(275);\nreturn undefined;\n}\nfunction e2() {\ntk(3, 276);\nhc(\"saveBest\", [g9], 276);\ntk(3, 277);\nhc(\"sound\", [\"win\"], 277);\nreturn undefined;\n}\nfunction e3() {\ntk(3, 278);\nhc(\"saveBest\", [g9], 278);\ntk(3, 279);\nhc(\"reportGameOver\", [g9], 279);\ntk(3, 280);\nhc(\"sound\", [\"over\"], 280);\ntk(3, 281);\nhc(\"shake\", [6], 281);\nreturn undefined;\n}\n  const HANDLERS = [{ kind: \"frame\", key: null, scene: 0, run: h0 }, { kind: \"key\", key: \"Enter\", scene: 0, run: h1 }, { kind: \"touch\", key: null, scene: 0, run: h2 }, { kind: \"frame\", key: null, scene: 1, run: h3 }, { kind: \"frame\", key: null, scene: 2, run: h4 }, { kind: \"key\", key: \"Enter\", scene: 2, run: h5 }, { kind: \"touch\", key: null, scene: 2, run: h6 }, { kind: \"frame\", key: null, scene: 3, run: h7 }, { kind: \"key\", key: \"Enter\", scene: 3, run: h8 }, { kind: \"touch\", key: null, scene: 3, run: h9 }];\n  const ENTERS = [e0, e1, e2, e3];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
+
+  const { O, getField, setField } = M_ops_js;
+  const { MgError } = M_errors_js;
+  const { Game, startLoop } = M_game_js;
+  const { mountControls, readFlag, writeFlag, PREF_MUTED } = M_controls_js;
+  const { loadJs } = M_jsload_js;
+  const { safeStorage, createHooks, createAudioGate, watchFocus, errorScreenText, GAME_KEYS, PAGE_KEYS } = M_portal_js;
+
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  const msg = document.getElementById('msg');
+  const out = document.getElementById('out');
+  const status = document.getElementById('status');
+  const boot = document.getElementById('boot');
+  const storage = safeStorage(window);
+  const hooks = createHooks(window.MirzaHooks || null);
+  const audio = createAudioGate(window.AudioContext || window.webkitAudioContext || null);
+  let muted = readFlag(storage, PREF_MUTED);
+  let pausedBy = null; // null, 'player' (pause button) or 'focus' (tab or frame left)
+  let game = null;
+  let stopLoop = null;
+
+  const isPaused = () => pausedBy !== null;
+  const showError = (err) => {
+    msg.textContent = errorScreenText(err);
+    if (boot) boot.remove();
+    if (stopLoop) { stopLoop(); stopLoop = null; }
+    if (game) hooks.gameplayStop();
+  };
+  // Every input (keyboard or touch button) goes through these. While paused, input is ignored.
+  const press = (name) => { if (game && !isPaused()) game.press(name); };
+  const release = (name) => { if (game) game.release(name); };
+
+  const setPause = (by) => {
+    pausedBy = by;
+    controls.setPaused(by !== null);
+    if (by === null) { hooks.gameplayStart(); status.textContent = ''; }
+    else { hooks.gameplayStop(); status.textContent = by === 'focus' ? 'Page se bahar gaye, game ruk gaya. Wapas aane par resume hoga.' : 'Ruka hua hai (paused). Resume dabayein.'; }
+  };
+
+  const controls = mountControls(document, document.getElementById('pad'), {
+    press,
+    release,
+    togglePause() {
+      if (!game) return;
+      setPause(isPaused() ? null : 'player');
+    },
+    toggleMute() {
+      muted = !muted;
+      writeFlag(storage, PREF_MUTED, muted);
+      if (game) game.setMuted(muted);
+      controls.setMuted(muted);
+    },
+  });
+  controls.setMuted(muted);
+
+  function start() {
+    try {
+      game = new Game({
+        ctx,
+        storage,
+        muted,
+        hooks,
+        audioCtor: audio.Ctor,
+        onPrint: (line) => { out.textContent += line + '\n'; },
+      });
+      game.attach(loadJs(PROGRAM, { O, getField, setField, MgError }, game));
+      game.start();
+      pausedBy = null;
+      controls.setPaused(false);
+      hooks.gameplayStart();
+      stopLoop = startLoop(game, { isPaused, onError: showError });
+    } catch (err) {
+      showError(err);
+      return;
+    }
+    if (boot) boot.remove();
+  }
+
+  // Browsers allow sound only after a tap or key press, so the first one opens the audio gate.
+  const unlockAudio = () => audio.unlock();
+  for (const type of ['pointerdown', 'touchend', 'keydown']) {
+    window.addEventListener(type, unlockAudio, { capture: true, passive: true });
+  }
+
+  // Keys: game keys go to the game; page keys (arrows, space, paging) never scroll the page.
+  const keyName = (e) => (e.key === ' ' ? 'Space' : e.key);
+  window.addEventListener('keydown', (e) => {
+    const name = keyName(e);
+    if (GAME_KEYS.includes(name) || PAGE_KEYS.includes(name)) e.preventDefault();
+    if (GAME_KEYS.includes(name)) press(name);
+  });
+  window.addEventListener('keyup', (e) => {
+    const name = keyName(e);
+    if (GAME_KEYS.includes(name)) release(name);
+  });
+  window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  const pointer = (e, down) => {
+    if (!game) return;
+    const r = canvas.getBoundingClientRect();
+    const x = ((e.clientX - r.left) * canvas.width) / r.width;
+    const y = ((e.clientY - r.top) * canvas.height) / r.height;
+    game.setPointer(x, y, down);
+  };
+  canvas.addEventListener('pointerdown', (e) => pointer(e, true));
+  canvas.addEventListener('pointermove', (e) => pointer(e, e.buttons === 1));
+  canvas.addEventListener('pointerup', (e) => pointer(e, false));
+  canvas.addEventListener('pointercancel', (e) => pointer(e, false));
+
+  // Leaving the tab or the frame pauses the game; coming back resumes it, but only if the
+  // game was paused by leaving (a pause the player chose stays until they resume).
+  watchFocus(window, document, {
+    onAway() { if (game && pausedBy === null) setPause('focus'); },
+    onBack() { if (pausedBy === 'focus') setPause(null); },
+  });
+
+  start();
+
+})();
+</script>
+</body>
+</html>

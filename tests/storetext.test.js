@@ -11,9 +11,9 @@ import { pageFor } from '../bin/portal-pack.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EMOJI = /\p{Extended_Pictographic}/u;
 
-test('store text: four games, each with a unique name and a real example file', () => {
-  assert.equal(GAMES.length, 4);
-  assert.equal(new Set(GAMES.map((g) => g.slug)).size, 4);
+test('store text: five games, each with a unique name and a real example file', () => {
+  assert.equal(GAMES.length, 5);
+  assert.equal(new Set(GAMES.map((g) => g.slug)).size, 5);
   for (const g of GAMES) {
     assert.ok(existsSync(join(ROOT, 'examples', g.file)), `${g.file} exists`);
   }
