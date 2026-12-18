@@ -8,9 +8,12 @@
     body { font-family: system-ui, sans-serif; background: #0b1220; color: #e5e7eb; margin: 0; padding: 12px; }
     h1 { font-size: 20px; margin: 4px 0 10px; }
     .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
-    textarea { width: 360px; height: 360px; background: #111827; color: #e5e7eb; border: 1px solid #374151; font: 13px monospace; padding: 8px; }
-    canvas { background: #0f172a; border: 1px solid #374151; touch-action: none; }
+    textarea { width: min(360px, 100%); height: 360px; background: #111827; color: #e5e7eb; border: 1px solid #374151; font: 13px monospace; padding: 8px; box-sizing: border-box; }
+    canvas { background: #0f172a; border: 1px solid #374151; touch-action: none; max-width: 100%; height: auto; }
     button, select { font-size: 15px; padding: 6px 12px; margin-right: 6px; }
+    #pad { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; max-width: 340px; }
+    #pad button { font-size: 16px; padding: 8px 12px; margin: 0; min-width: 44px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #status { color: #fde047; font: 14px monospace; min-height: 18px; margin-top: 6px; }
     #msg { white-space: pre-wrap; font: 13px monospace; min-height: 40px; margin-top: 8px; color: #fca5a5; }
     #out { white-space: pre-wrap; font: 13px monospace; color: #a7f3d0; }
   </style>
@@ -26,6 +29,8 @@
     <textarea id="src" spellcheck="false"></textarea>
     <div>
       <canvas id="screen" width="320" height="400"></canvas>
+      <div id="pad"></div>
+      <div id="status"></div>
       <div id="out"></div>
     </div>
   </div>
@@ -33,6 +38,7 @@
   <script type="module">
     import { createGame, check, dialectFor } from '../src/mirza.js';
     import { startLoop } from '../src/game.js';
+    import { mountControls, readFlag, writeFlag, PREF_MUTED } from './controls.js';
 
     const EXAMPLES = [
       ['Snake (English)', 'snake.mg', 'en'],
@@ -50,12 +56,44 @@
     const pick = document.getElementById('pick');
     const msg = document.getElementById('msg');
     const out = document.getElementById('out');
+    const status = document.getElementById('status');
     const canvas = document.getElementById('screen');
     const ctx = canvas.getContext('2d');
     let stopLoop = null;
     let current = null;
+    let paused = false;
+    let storage = null;
+    try { storage = window.localStorage; } catch { storage = null; }
+    let muted = readFlag(storage, PREF_MUTED);
 
     EXAMPLES.forEach(([label], i) => pick.add(new Option(label, i)));
+
+    // Every input (keyboard, touch buttons) goes through these two functions.
+    // While paused, input is ignored, so nothing piles up for later.
+    function press(name) {
+      if (current && !paused) current.game.press(name);
+    }
+    function release(name) {
+      if (current) current.game.release(name);
+    }
+
+    const controls = mountControls(document, document.getElementById('pad'), {
+      press,
+      release,
+      togglePause: () => {
+        if (!current) return;
+        paused = !paused;
+        controls.setPaused(paused);
+        status.textContent = paused ? 'Ruka hua hai (paused). Resume dabayein.' : '';
+      },
+      toggleMute: () => {
+        muted = !muted;
+        writeFlag(storage, PREF_MUTED, muted);
+        if (current) current.game.setMuted(muted);
+        controls.setMuted(muted);
+      },
+    });
+    controls.setMuted(muted);
 
     async function loadExample(i) {
       const [, file] = EXAMPLES[i];
@@ -75,16 +113,20 @@
         return;
       }
       try {
-        const storage = window.localStorage;
         current = createGame(src.value, {
           dialect,
           ctx,
           storage,
+          muted,
           onPrint: (line) => { out.textContent += line + '\n'; },
           audioCtor: window.AudioContext,
         });
         current.game.start();
+        paused = false;
+        controls.setPaused(false);
+        status.textContent = '';
         stopLoop = startLoop(current.game, {
+          isPaused: () => paused,
           onError: (err) => { msg.textContent = err.format ? err.format() : 'Something went wrong.'; },
         });
       } catch (err) {
@@ -95,19 +137,21 @@
     function stop() {
       if (stopLoop) stopLoop();
       stopLoop = null;
+      paused = false;
+      controls.setPaused(false);
+      status.textContent = '';
     }
 
     const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Space'];
     // The browser calls the space bar ' ', but the program calls it "Space".
     const keyName = (e) => (e.key === ' ' ? 'Space' : e.key);
     window.addEventListener('keydown', (e) => {
-      if (!current) return;
       const name = keyName(e);
-      if (KEYS.includes(name)) { e.preventDefault(); current.game.press(name); }
+      if (KEYS.includes(name)) { e.preventDefault(); press(name); }
     });
     window.addEventListener('keyup', (e) => {
       const name = keyName(e);
-      if (current && KEYS.includes(name)) current.game.release(name);
+      if (KEYS.includes(name)) release(name);
     });
     const pointer = (e, down) => {
       if (!current) return;

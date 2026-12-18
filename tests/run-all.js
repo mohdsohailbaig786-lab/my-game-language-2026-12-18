@@ -13,6 +13,7 @@ import './particles.test.js';
 import './animation.test.js';
 import './urdu-errors.test.js';
 import './coins.test.js';
+import './touch-controls.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);

@@ -153,6 +153,7 @@ export class Game {
     reducedMotion = false,
     audioCtor = null,
     onPrint = null,
+    muted = false,
   } = {}) {
     this.ctx = ctx;
     this.width = width;
@@ -164,6 +165,7 @@ export class Game {
     this.audioCtor = audioCtor;
     this.onPrint = onPrint;
     this.audio = null;
+    this.muted = muted; // when true, beep() and sound() stay quiet (the game logic is the same)
     this.bestMem = 0;
     this.keys = new Set();
     this.pointer = { x: 0, y: 0, down: false };
@@ -363,8 +365,14 @@ export class Game {
     }
   }
 
+  // Turns all sound off or on. Only the sound changes; the game runs the same either way.
+  setMuted(flag) {
+    this.muted = Boolean(flag);
+  }
+
   beep(freq, ms) {
     // Sound is optional: with no audio support this does nothing.
+    if (this.muted) return;
     try {
       const Ctor = this.audioCtor || (typeof AudioContext !== 'undefined' ? AudioContext : null);
       if (!Ctor) return;
@@ -386,6 +394,7 @@ export class Game {
     if (!Object.prototype.hasOwnProperty.call(SOUNDS, name)) {
       throw new MgError({ en: `There is no sound named "${name}". Try one of: ${soundNames().join(', ')}`, ur: `"${name}" naam ki koi awaaz nahi hai. In mein se ek try karein: ${soundNames().join(', ')}` });
     }
+    if (this.muted) return;
     try {
       const Ctor = this.audioCtor || (typeof AudioContext !== 'undefined' ? AudioContext : null);
       if (!Ctor) return;
@@ -461,7 +470,9 @@ export class Game {
 }
 
 // Browser loop: runs fixed steps against the screen clock. Returns a stop function.
-export function startLoop(game, { onError = () => {} } = {}) {
+// While isPaused() is true no steps run, and the time that passes is not counted, so the
+// game carries on from the same frame when it is resumed.
+export function startLoop(game, { onError = () => {}, isPaused = () => false } = {}) {
   let last = null;
   let acc = 0;
   let id = null;
@@ -469,6 +480,12 @@ export function startLoop(game, { onError = () => {} } = {}) {
   const frame = (now) => {
     if (!running) return;
     if (last === null) last = now;
+    if (isPaused()) {
+      last = now;
+      acc = 0;
+      id = requestAnimationFrame(frame);
+      return;
+    }
     acc += Math.min(250, now - last);
     last = now;
     try {
