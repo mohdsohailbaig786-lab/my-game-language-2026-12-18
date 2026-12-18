@@ -105,6 +105,9 @@ export function lex(src, dialect = 'en') {
     if (ch === '[' || ch === ']') {
       throw new MgError({ en: 'Mirza has no [ ] lists. Make a list with newList() and add values with push(list, value)', ur: 'Mirza mein [ ] nahi hote. List newList() se banayein, aur value push(list, value) se dalein' }, { line, col });
     }
+    if (ch === "'") {
+      throw new MgError({ en: 'Text goes in double quotes (") here, not single quotes (\')', ur: "Text ke liye double quote (\") lagayein, single quote (') nahi" }, { line, col });
+    }
     if (ch === ';') {
       throw new MgError({ en: 'Mirza does not need ";" at the end of a line. Start the next step on a new line', ur: '";" ki zaroorat nahi. Agla kaam nayi line par likhein' }, { line, col });
     }

@@ -48,3 +48,12 @@ test('hint: square brackets are explained as newList() and push()', () => {
   assert.match(errorFor('let xs = [1, 2]\n'), /Mirza has no \[ \] lists\. Make a list with newList\(\) and add values with push\(list, value\) \(line 1, column 10\)/);
   assert.match(errorFor('rakho xs = [1]\n', 'ur'), /push\(list, value\) se dalein \(line 1, column 12\)/);
 });
+
+test('hint: single quotes are explained as double quotes for text', () => {
+  const en = errorFor("print('hi')\n");
+  assert.ok(en.includes('Text goes in double quotes (") here, not single quotes (\')'), en);
+  assert.ok(en.includes('(line 1, column 7)'), en);
+  const ur = errorFor("likho('hi')\n", 'ur');
+  assert.ok(ur.includes("Text ke liye double quote (\") lagayein, single quote (') nahi"), ur);
+  assert.ok(ur.includes('(line 1, column 7)'), ur);
+});
