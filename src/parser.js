@@ -9,6 +9,9 @@ const UNARY_PREC = 7;
 // Words a line may start with in other languages. Each one gives the Mirza way instead.
 const OTHER_LANGUAGE_WORDS = new Map([
   ['var', { en: 'Mirza has no "var". To keep a value, write: let name = value', ur: 'Mirza mein "var" nahi hota. Value rakhne ke liye likhein: rakho naam = value' }],
+  ['function', { en: 'Mirza has no "function". To make a function, write: fn name(x) { ... }', ur: 'Mirza mein "function" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... }' }],
+  ['def', { en: 'Mirza has no "def". To make a function, write: fn name(x) { ... }', ur: 'Mirza mein "def" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... }' }],
+  ['func', { en: 'Mirza has no "func". To make a function, write: fn name(x) { ... }', ur: 'Mirza mein "func" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... }' }],
 ]);
 
 export function parse(tokens) {

@@ -123,3 +123,9 @@ test('hint: "var" is not Mirza, the hint says to use let (English and Roman Urdu
   assert.ok(errorFor('var a = 1\n').endsWith('Mirza has no "var". To keep a value, write: let name = value (line 1, column 1)'));
   assert.ok(errorFor('var a = 1\n', 'ur').endsWith('Mirza mein "var" nahi hota. Value rakhne ke liye likhein: rakho naam = value (line 1, column 1)'));
 });
+
+test('hint: "function", "def" and "func" are not Mirza, the hint says to use fn (English and Roman Urdu)', () => {
+  assert.ok(errorFor('function f() {}\n').includes('Mirza has no "function". To make a function, write: fn name(x) { ... } (line 1, column 1)'));
+  assert.ok(errorFor('def f() { }\n').includes('Mirza has no "def". To make a function, write: fn name(x) { ... } (line 1, column 1)'));
+  assert.ok(errorFor('func f() { }\n', 'ur').includes('Mirza mein "func" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... } (line 1, column 1)'));
+});
