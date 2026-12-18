@@ -103,6 +103,9 @@ export function lex(src, dialect = 'en') {
     if ('+-*/'.includes(ch) && src[i + 1] === '=') {
       throw new MgError({ en: `"${ch}=" is not in Mirza. To change a value, write it out: name = name ${ch} value`, ur: `"${ch}=" Mirza mein nahi hota. Value badalne ke liye likhein: naam = naam ${ch} value` }, { line, col });
     }
+    if (src.startsWith('**', i)) {
+      throw new MgError({ en: 'Mirza has no "**" power sign. To raise a number to a power, use pow(a, b)', ur: 'Mirza mein "**" nahi hota. Power ke liye pow(a, b) likhein' }, { line, col });
+    }
     if (src.startsWith('++', i) || (src.startsWith('--', i) && (src[i + 2] === undefined || /\s/.test(src[i + 2])))) {
       const op = src[i];
       throw new MgError({ en: `Mirza has no "${op}${op}". To change a value by one, write it out: name = name ${op} 1`, ur: `Mirza mein "${op}${op}" nahi hota. Value ek se badalne ke liye likhein: naam = naam ${op} 1` }, { line, col });

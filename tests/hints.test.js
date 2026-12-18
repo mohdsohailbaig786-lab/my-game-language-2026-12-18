@@ -139,3 +139,8 @@ test('hint: "console.log" is not Mirza, the hint says to use print (English and 
   assert.ok(errorFor('console.log(1)\n').endsWith('Mirza has no "console". To show a value on screen, use print(value) (line 1, column 1)'));
   assert.ok(errorFor('console.log(1)\n', 'ur').endsWith('Mirza mein "console" nahi hota. Value dikhane ke liye likhein: likho(value) (line 1, column 1)'));
 });
+
+test('hint: "**" is not Mirza, the hint says to use pow(a, b) (English and Roman Urdu)', () => {
+  assert.ok(errorFor('let a = 2 ** 3\n').endsWith('Mirza has no "**" power sign. To raise a number to a power, use pow(a, b) (line 1, column 11)'));
+  assert.ok(errorFor('rakho a = 2 ** 3\n', 'ur').endsWith('Mirza mein "**" nahi hota. Power ke liye pow(a, b) likhein (line 1, column 13)'));
+});
