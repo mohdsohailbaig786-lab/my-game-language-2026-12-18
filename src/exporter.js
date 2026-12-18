@@ -25,9 +25,14 @@ const HEAD_CSS = `
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e5e7eb; font-family: system-ui, sans-serif; touch-action: manipulation; }
   body { padding: 8px; box-sizing: border-box; }
   h1 { font-size: 18px; margin: 2px 0 8px; }
-  canvas#screen { display: block; margin: 0 auto; width: min(100%, calc(max(100vh - 190px, 120px) * 0.8), 480px); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; }
-  #pad { text-align: center; }
-  button { font-size: 16px; padding: 8px 12px; margin: 4px 4px 0 0; min-width: 44px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas#screen { display: block; margin: 0 auto; width: min(96vw, 49vh); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; }
+  #pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6vw; margin-top: 1.6vh; }
+  #pad button { font-size: clamp(14px, 3.6vw, 26px); color: #f9fafb; background: #1f2937; border: 2px solid #6b7280; border-radius: 14px; margin: 0; padding: 0; width: min(18vw, 120px); height: min(14vw, 80px); order: 4; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #pad button:active { background: #374151; border-color: #fde047; }
+  #pad button[data-key="ArrowLeft"], #pad button[data-key="ArrowRight"], #pad button[data-key="Space"] { width: min(30vw, 200px); height: min(20vw, 130px); font-size: clamp(18px, 5vw, 34px); background: #14532d; }
+  #pad button[data-key="ArrowLeft"] { order: 1; }
+  #pad button[data-key="ArrowRight"] { order: 2; }
+  #pad button[data-key="Space"] { order: 3; background: #7c2d12; }
   #status { color: #fde047; font: 14px monospace; min-height: 18px; margin-top: 6px; }
   #msg { white-space: pre-wrap; font: 13px monospace; min-height: 20px; margin-top: 8px; color: #fca5a5; }
   #out { white-space: pre-wrap; font: 13px monospace; color: #a7f3d0; max-height: 80px; overflow: auto; }
