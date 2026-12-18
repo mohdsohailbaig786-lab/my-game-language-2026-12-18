@@ -32,6 +32,8 @@ every frame {
 - `examples/ur/shooter.mgur`: wahi shooter game, Roman Urdu mein.
 - `examples/coins.mg`: sikka jumping (coin hop). Character plateforms par kood kar 6 sikke jama karta hai. Ek bug zameen par chalta hai, usse takrane par ek zindagi jaati hai. Records, title, khel, jeet aur game over screens, animated sprites, particles aur sounds ka istemal hai.
 - `examples/ur/coins.mgur`: wahi sikka jumping game, Roman Urdu mein.
+- `examples/maze.mg`: maze runner. Teen maze hain, har maze mein saare peele gem jama karke hari exit tak jana hai. Ghosts corridor mein chalte hain, ghost se ek zindagi jaati hai. Scenes, records, sprites, timers, sounds aur saved best score ka istemal hai.
+- `examples/ur/maze.mgur`: wahi maze runner, Roman Urdu mein.
 
 ## Kaise chalayein
 
@@ -41,7 +43,7 @@ Node 18 ya us se naya chahiye.
 2. Test chalayein: `npm test`
 3. Kisi file ko check karein (bina chalaye): `node bin/check.js examples/snake.mg`
 4. Bina window ke chalayein (30 seconds ke 1800 frames, print saath dikhaye): `node bin/run.js examples/catch.mg --frames 1800`
-5. Browser mein playground: `npm start`, phir browser mein `http://localhost:8000/web/` kholen.
+5. Browser mein playground: `npm start`, phir browser mein `http://localhost:8000/web/` kholen. Phone par neeche touch pad hai (left, right, up, down, jump ya fire, enter). Pause button se khel roka ja sakta hai, aur sound mute button se band hota hai. Mute ki setting device par yaad rehti hai.
 
 Mirza ke saath keyword badalne ke liye `src/keywords.js` dekhein. Naam badalne ke liye `src/mirza.js` mein `LANGUAGE_NAME` ek hi jagah hai.
 
@@ -49,9 +51,9 @@ Mirza ke saath keyword badalne ke liye `src/keywords.js` dekhein. Naam badalne k
 
 Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), `for` loop aur `range`, `frameCount`, record aur replay, aur do dialects. Naya: records (`{ x: 1, y: 2 }`, field ke saath), scenes (`scene`, `enter`, `every frame`, `when key`, `switch`), standard helpers (`clamp`, `distance`, `inside`, timers), text ki grid se sprites (`sprite`, `drawSprite`, `tileAt`), animated sprites ke frames (`animSprite`, `drawFrame`, `animFrame`), aur named sounds (`sound("coin")`).
 
-Naya: particles (`burst`, `particleCount`), jo scene ke andar chhote dhabbe banate hain aur seeded random se replay ke saath match karte hain.
+Naya: particles (`burst`, `particleCount`), jo scene ke andar chhote dhabbe banate hain aur seeded random se replay ke saath match karte hain. Playground par touch pad, pause button, aur mute ki setting jo yaad rehti hai. Maze runner example bhi hai, dono dialects mein.
 
-Abhi nahi hai: JavaScript mein compile karne wala backend, asli browser ya phone par test, frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
+Abhi nahi hai: JavaScript mein compile karne wala backend aur ek hi HTML file wala export (shuru nahi hua), asli browser, phone aur sound par test (playground sirf Node mein parse aur DOM stubs se test hua hai, awaaz kabhi suni nahi gayi), aur frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
 
 ## Docs
 
