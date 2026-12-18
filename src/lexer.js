@@ -87,6 +87,9 @@ export function lex(src, dialect = 'en') {
     if (src.startsWith('===', i)) {
       throw new MgError({ en: 'Mirza has no "===". Use "==" (two equal signs) to compare two values', ur: 'Mirza mein "===" nahi hota. Barabar dekhne ke liye "==" (do barabar ke nishan) likhein' }, { line, col });
     }
+    if ('+-*/'.includes(ch) && src[i + 1] === '=') {
+      throw new MgError({ en: `"${ch}=" is not in Mirza. To change a value, write it out: name = name ${ch} value`, ur: `"${ch}=" Mirza mein nahi hota. Value badalne ke liye likhein: naam = naam ${ch} value` }, { line, col });
+    }
     const two = src.substr(i, 2);
     if (TWO_CHAR.includes(two)) {
       tokens.push({ type: 'op', value: two, text: two, line, col });

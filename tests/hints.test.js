@@ -33,3 +33,8 @@ test('hint: "if a = 1" and "while a = 1" say to use "==", in both languages', ()
   assert.match(errorFor('let a = 1\nif a = 1 { print(a) }\n'), /To compare two values use "==". A single "=" only sets a value \(line 2, column 6\)/);
   assert.match(errorFor('rakho a = 1\njabtak a = 1 { likho(a) }\n', 'ur'), /"==" likhein\. Akela "=" sirf value rakhta hai \(line 2, column 10\)/);
 });
+
+test('hint: "+=" and the other "op=" forms are written out in full', () => {
+  assert.match(errorFor('let a = 1\na += 2\n'), /"\+=" is not in Mirza\. To change a value, write it out: name = name \+ value \(line 2, column 3\)/);
+  assert.match(errorFor('rakho a = 1\na -= 2\n', 'ur'), /"-=" Mirza mein nahi hota\. Value badalne ke liye likhein: naam = naam - value \(line 2, column 3\)/);
+});
