@@ -12,6 +12,10 @@ export const HEIGHT = 400;
 export const STEP_MS = 1000 / 60;
 const BEST_KEY = 'mirza-best';
 const MAX_RANGE = 100000;
+// Particles: the most dots alive at once, the most one burst can make, and the longest life.
+export const MAX_PARTICLES = 300;
+export const MAX_BURST = 60;
+export const MAX_LIFE = 120;
 
 // Small, fast, seeded generator (mulberry32). Same seed gives the same numbers every time.
 export function mulberry32(seed) {
@@ -96,6 +100,8 @@ const DEFS = [
     return out;
   }],
   ['frameCount', '', (g) => g.frames],
+  ['burst', 'nnsnn', (g, x, y, color, count, life) => g.burst(x, y, color, count, life)],
+  ['particleCount', '', (g) => g.particles.length],
   ['_loopSize', 'a', (g, v) => {
     if (!Array.isArray(v)) throw new MgError(`The loop after "in" needs a list, but got ${show(v)}`);
     return v.length;
@@ -161,6 +167,7 @@ export class Game {
     this.recording = null;
     this.timers = new Map(); // name -> frame number when the timer ends
     this.sprites = []; // sprites made by sprite(), numbered from 0
+    this.particles = []; // dots made by burst(), alive until their life runs out
     this.vm = null;
   }
 
@@ -194,6 +201,57 @@ export class Game {
 
   attach(vm) {
     this.vm = vm;
+  }
+
+  // A burst of dots from (x, y). Each dot gets a random speed and direction from the seeded
+  // random numbers, so the same run always makes the same dots. Too many dots are cut down:
+  // at most MAX_BURST per burst, and MAX_PARTICLES alive at once. Life is in frames.
+  burst(x, y, color, count, life) {
+    const room = MAX_PARTICLES - this.particles.length;
+    const n = Math.max(0, Math.min(Math.floor(count), MAX_BURST, room));
+    const max = Math.min(MAX_LIFE, Math.max(1, Math.floor(life)));
+    for (let i = 0; i < n; i++) {
+      this.particles.push({
+        x,
+        y,
+        vx: (this.random() * 2 - 1) * 2.5,
+        vy: (this.random() * 2 - 1) * 2.5 - 1,
+        life: max,
+        max,
+        color,
+      });
+    }
+  }
+
+  // Moves every dot one frame and drops the ones whose life is over.
+  stepParticles() {
+    if (this.particles.length === 0) return;
+    for (const p of this.particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.08;
+      p.life -= 1;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+  }
+
+  // Draws the dots on top of the frame. With reduced motion they are still counted and moved
+  // (so the game stays the same), but not drawn.
+  drawParticles() {
+    if (!this.ctx || this.reducedMotion || this.particles.length === 0) return;
+    const c = this.ctx;
+    const o = this.offset();
+    for (const p of this.particles) {
+      c.globalAlpha = p.life / p.max;
+      c.fillStyle = p.color;
+      c.fillRect(p.x + o, p.y + o, 3, 3);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // A new scene starts with no dots left over from the old one.
+  clearParticles() {
+    this.particles = [];
   }
 
   timerSet(name, frames) {
@@ -344,12 +402,14 @@ export class Game {
   }
 
   advance(entry) {
+    this.stepParticles();
     for (const k of entry.keys) this.vm.event('key', k);
     for (let i = 0; i < entry.touches; i++) this.vm.event('touch', null);
     this.vm.event('frame', null);
     this.frames++;
     this.shakeAmount *= 0.85;
     if (this.shakeAmount < 0.5) this.shakeAmount = 0;
+    this.drawParticles();
   }
 
   record() {

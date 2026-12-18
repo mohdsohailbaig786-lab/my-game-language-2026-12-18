@@ -162,6 +162,7 @@ export class VM {
       const to = this.pending;
       this.pending = null;
       this.scene = to;
+      this.host.clearParticles?.();
       const enter = this.p.enters[to];
       if (enter) this.exec(enter, []);
     }

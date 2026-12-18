@@ -72,6 +72,26 @@ drawSprite(ship, 100, 300, 3)
 - `colors` record mein har akshar ka rang text mein hona chahiye, jaise `"red"`.
 - Browser mein na ho canvas, to `drawSprite` kuch nahi banata, lekin galti ki jaanch phir bhi hoti hai.
 
+## Particles (chhote dhabbe)
+
+Dhabbe ek jagah se nikalne wale chhote rang ke nishan hain. Image ki zaroorat nahi.
+
+- `burst(x, y, color, count, life)`: `x` aur `y` par `count` dhabbe banata hai, jo `color` ke hain aur `life` frames tak rehte hain. Har dhabba random simt aur raftar se nikalta hai, phir neeche girta hai aur life khatam hone par ghayab ho jata hai.
+- `particleCount()`: abhi zinda dhabbon ki ginti.
+- `count` 60 se zyada ho to 60 hi bante hain. Ek saath 300 se zyada dhabbe nahi hote, is liye frame ka time kam rehta hai. `life` 120 frames se zyada ho to 120 hi hoti hai, aur 1 se kam ho to 1.
+- Dhabbe us scene ke hain jis mein bane hain. Nayi scene par jaane se purane sab dhabbe khatam ho jate hain.
+- Dhabbe har frame ke aakhir mein game ke upar banate hain.
+- Dhabbon ki raftar seeded random se aati hai, to same seed aur same keys par wahi dhabbe bante hain, aur replay bhi wahi rehta hai.
+- Reduced motion ki setting mein dhabbe nahi dikhte, lekin game ka hisaab wahi rehta hai.
+
+```
+scene play {
+  when key "Space" {
+    burst(pointerX(), pointerY(), "gold", 12, 30)
+  }
+}
+```
+
 ## Randomness aur replay
 
 Random numbers seed se banay jaate hain, to same seed par same numbers aate hain. Har frame ka input record ho sakta hai aur replay ho sakta hai. Replay ka result original run ke saath match karta hai (test mein check hota hai).
