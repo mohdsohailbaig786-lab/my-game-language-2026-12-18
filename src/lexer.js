@@ -39,6 +39,9 @@ export function lex(src, dialect = 'en') {
       while (i < n && src[i] !== '\n') i++;
       continue;
     }
+    if (ch === '/' && src[i + 1] === '*') {
+      throw new MgError({ en: 'Mirza has no /* */ comments. Start each comment line with //', ur: 'Mirza mein /* */ comment nahi hote. Har comment line ke shuru mein // lagayein' }, { line, col });
+    }
     if (isDigit(ch)) {
       let j = i;
       let dot = false;

@@ -57,3 +57,12 @@ test('hint: single quotes are explained as double quotes for text', () => {
   assert.ok(ur.includes("Text ke liye double quote (\") lagayein, single quote (') nahi"), ur);
   assert.ok(ur.includes('(line 1, column 7)'), ur);
 });
+
+test('hint: slash-star comments are explained as // lines', () => {
+  const en = errorFor('x = 1 /* note */\n');
+  assert.ok(en.includes('Mirza has no /* */ comments. Start each comment line with //'), en);
+  assert.ok(en.includes('(line 1, column 7)'), en);
+  const ur = errorFor('rakho x = 1 /* note */\n', 'ur');
+  assert.ok(ur.includes('Mirza mein /* */ comment nahi hote. Har comment line ke shuru mein // lagayein'), ur);
+  assert.ok(ur.includes('(line 1, column 13)'), ur);
+});
