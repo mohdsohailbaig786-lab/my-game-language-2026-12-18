@@ -23,6 +23,7 @@ every frame {
 - `examples/snake.mg`: saanp, arrow keys se chalta hai, khana khata hai, deewar ya apne aap se takra jaye to khel khatam. Touch se dobara shuru.
 - `examples/catch.mg`: tokri se girti bindiyan pakro. Teen chhootein to khel khatam.
 - `examples/ur/catch.mgur`: wahi catch game, Roman Urdu keywords mein.
+- `examples/ur/snake.mgur`: wahi snake game, Roman Urdu keywords aur naamon mein.
 
 ## Kaise chalayein
 

@@ -1,0 +1,174 @@
+// Saanp: 20 x 25 khane par. Teer keys (arrow keys) se chalao. Laal khana khao to lamba hota hai.
+// Deewar ya apne aap se takra jaye to khel khatam. Touch se dobara shuru.
+
+rakho khana = 16
+rakho kolam = 20
+rakho qatar = 25
+rakho jismX = newList()
+rakho jismY = newList()
+rakho dx = 1
+rakho dy = 0
+rakho badhao = 0
+rakho waqt = 0
+rakho score = 0
+rakho khatam = jhoot
+rakho khanaX = 0
+rakho khanaY = 0
+
+kaam khanaRakho() {
+  rakho khali = jhoot
+  jabtak nahi khali {
+    khanaX = randInt(0, kolam - 1)
+    khanaY = randInt(0, qatar - 1)
+    khali = sach
+    rakho i = 0
+    jabtak i < size(jismX) {
+      agar at(jismX, i) == khanaX aur at(jismY, i) == khanaY {
+        khali = jhoot
+      }
+      i = i + 1
+    }
+  }
+}
+
+kaam naya() {
+  jismX = newList()
+  jismY = newList()
+  push(jismX, 5)
+  push(jismY, 12)
+  push(jismX, 4)
+  push(jismY, 12)
+  push(jismX, 3)
+  push(jismY, 12)
+  dx = 1
+  dy = 0
+  badhao = 0
+  waqt = 0
+  score = 0
+  khatam = jhoot
+  khanaRakho()
+}
+
+kaam khelKhatam() {
+  khatam = sach
+  saveBest(score)
+  shake(6)
+}
+
+// Saanp apni gardan par wapas nahi mud sakta.
+kaam mor(nx, ny) {
+  rakho ulti = size(jismX) > 1 aur at(jismX, 0) + nx == at(jismX, 1) aur at(jismY, 0) + ny == at(jismY, 1)
+  agar nahi ulti {
+    dx = nx
+    dy = ny
+  }
+}
+
+kaam qadam() {
+  rakho hx = at(jismX, 0) + dx
+  rakho hy = at(jismY, 0) + dy
+  agar hx < 0 ya hy < 0 ya hx >= kolam ya hy >= qatar {
+    khelKhatam()
+    wapas 0
+  }
+  rakho i = 0
+  jabtak i < size(jismX) {
+    agar at(jismX, i) == hx aur at(jismY, i) == hy {
+      khelKhatam()
+      wapas 0
+    }
+    i = i + 1
+  }
+  rakho kha = hx == khanaX aur hy == khanaY
+  agar kha {
+    score = score + 1
+    badhao = badhao + 3
+    beep(660, 60)
+  }
+  // Aakhir mein ek khana jod do, sab khano ko ek jagah peeche karo, phir sar aage rakho.
+  push(jismX, 0)
+  push(jismY, 0)
+  rakho k = size(jismX) - 1
+  jabtak k > 0 {
+    setAt(jismX, k, at(jismX, k - 1))
+    setAt(jismY, k, at(jismY, k - 1))
+    k = k - 1
+  }
+  setAt(jismX, 0, hx)
+  setAt(jismY, 0, hy)
+  agar badhao > 0 {
+    badhao = badhao - 1
+  } warna {
+    removeLast(jismX)
+    removeLast(jismY)
+  }
+  agar kha {
+    khanaRakho()
+  }
+}
+
+kaam draw() {
+  clear("#0f172a")
+  rakho i = 0
+  jabtak i < size(jismX) {
+    rakho rang = "#4ade80"
+    agar i == 0 {
+      rang = "#bef264"
+    }
+    rect(at(jismX, i) * khana + 1, at(jismY, i) * khana + 1, khana - 2, khana - 2, rang)
+    i = i + 1
+  }
+  rect(khanaX * khana + 3, khanaY * khana + 3, khana - 6, khana - 6, "#f87171")
+  text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
+  agar khatam {
+    text("Khel khatam. Touch karo, dobara khelne ke liye", 12, 200, "white")
+  }
+}
+
+jab shuru {
+  naya()
+}
+
+jab key "ArrowLeft" {
+  mor(-1, 0)
+}
+
+jab key "ArrowRight" {
+  mor(1, 0)
+}
+
+jab key "ArrowUp" {
+  mor(0, -1)
+}
+
+jab key "ArrowDown" {
+  mor(0, 1)
+}
+
+// Touch: khatam ho to dobara shuru, warna ungli ki taraf mudo.
+jab touch {
+  agar khatam {
+    naya()
+  } warna {
+    rakho ax = pointerX() - (at(jismX, 0) * khana + khana / 2)
+    rakho ay = pointerY() - (at(jismY, 0) * khana + khana / 2)
+    agar ax > 0 aur ax * ax > ay * ay {
+      mor(1, 0)
+    } warna agar ax < 0 aur ax * ax > ay * ay {
+      mor(-1, 0)
+    } warna agar ay > 0 {
+      mor(0, 1)
+    } warna {
+      mor(0, -1)
+    }
+  }
+}
+
+har frame {
+  waqt = waqt + 1
+  agar nahi khatam aur waqt >= 6 {
+    waqt = 0
+    qadam()
+  }
+  draw()
+}
