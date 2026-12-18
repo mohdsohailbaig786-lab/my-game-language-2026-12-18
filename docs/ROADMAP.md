@@ -29,16 +29,25 @@
 - `bin/export.js`: ek hi self-contained HTML file (inline JS, canvas, touch pad, pause, mute, koi CDN ya bahar ka request nahi). `exports/` mein coin-hop, space-shooter aur maze-runner ki files hain, aur `docs/EXPORT.md` mein tareeqa likha hai. Har export page Node DOM stub par 300 frame chalti hai bina error ke, aur test karta hai ke committed files taaza build se milti hain
 - Tests ab 321 hain (`npm test`)
 - Maze runner example (English `examples/maze.mg` aur Roman Urdu `examples/ur/maze.mgur`): teen maze, har maze mein gems jama karke exit tak jana, ghosts jo corridor mein chalte hain, teen zindagiyan, safe time, game over, jeet wali screen, saved best score. Tests: gem ka score, deewar, ghost se zindagi jaana, safe time, game over aur restart, maze badalna, teeno maze ka jeet (score 340), touch se shuru, record aur replay, aur dono dialects ka ek hi state par khatam hona. Har maze ka raasta ek BFS solver se test hota hai (asli game ke map par)
+- Single-file export ke options: `--portal generic|itch|crazygames` aur `--zip` (zip mein `index.html` top par). Sirf Node built-ins, koi library nahi
+- Page ka wiring: canvas size ke saath shape rakhta hai, page scroll nahi hota, arrow aur space keys page nahi hilate, right-click menu band, focus jaane par pause aur wapas aane par resume (player ka khud ka pause nahi chhedta), awaaz pehle tap ke baad, mute ka lehaz, storage fail ho to memory, aur saaf error screen
+- Portal hooks (`window.MirzaHooks`): gameplay start aur stop, game over aur optional ad break. Default mein sab khali hai, koi SDK bundle ya download nahi. Game mein `reportGameOver(score)` aur `adBreak()`
+- `bin/portal-check.js`: ek export ya zip ko PASS, WARN aur FAIL lines mein check karta hai (size, bahar ke links, scroll, canvas, touch, focus, awaaz, storage, zip ka `index.html` aur path ki limits)
+- `exports/portal/` mein teen portal zips (har ek mein sirf `index.html`), aur har game ke store text ke draft (Hinglish aur English, title, chhota tafseel, controls). Drafts sirf draft hain, kahin post nahi hue
+- `docs/PORTALS.md`: har site ki tayyari, sizes, aur upload se pehle ka checklist (itch.io aur CrazyGames ke docs padhe gaye, Newgrounds, Poki aur GameJolt unverified)
+- Tests ab 377 hain (`npm test`)
 
 ## Abhi nahi hua (ya sirf kuch hissa)
 
-- Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli
-- CrazyGames ya doosre portals par upload: unke apne checks aur developer account chahiye, jo abhi nahi hue
+- Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka
 - Sound ko asli speaker par sunna. Sirf oscillator ke calls test hote hain, awaaz kabhi suni nahi gayi
 - Maze example ke ghosts ka asli khel mein balance (kitna mushkil hai) ka faisla abhi nahi hua, sirf test chalta hai
+- Portal upload: koi bhi site par upload ya submit nahi hua. Yeh aap ki haan, aur site par aap ke account ke saath hoga
+- CrazyGames ka SDK bundle nahi kiya gaya (rule hai ke koi third-party SDK bundle ya fetch nahi hoga). Full launch ke liye SDK aap ko khud jorna hoga
+- Newgrounds, Poki aur GameJolt ke current rules poore nahi padhe gaye (docs/PORTALS.md mein unverified likha hai)
 
 ## Agla kaam
 
 1. Asli browser mein playground aur `exports/` ki files ka test (game chalna, touch pad, mute, pause, awaaz)
 2. Frame rate ka measurement aur bade games ke liye budget ka hisaab
-3. Portal upload ke liye alag checks, developer account ke saath
+3. Portal upload: sirf aap ki haan ke baad, site ke current rules padh kar, aur account aap ka

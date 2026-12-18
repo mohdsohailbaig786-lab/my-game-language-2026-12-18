@@ -58,10 +58,22 @@ Naya: JavaScript backend (`src/jsbackend.js`), jo har example par VM ke barabar 
 
 Abhi nahi hai: asli browser, phone aur sound par test (playground sirf Node mein parse aur DOM stubs se test hua hai, awaaz kabhi suni nahi gayi), aur frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
 
+## Portals (game sites par daalna)
+
+Teen example games ki portal-ready zips `exports/portal/` mein hain, har ek mein `index.html` top par hai, aur har game ke store text ke draft (Hinglish aur English) saath hain. `node bin/portal-pack.js` inhe dobara banata hai.
+
+- `node bin/export.js examples/coins.mg out.zip --portal itch`: itch.io ke liye zip (`crazygames` aur `generic` bhi hain)
+- `node bin/portal-check.js out.zip --portal itch`: PASS, WARN aur FAIL lines. FAIL ho to pehle use theek karein
+- Page par focus jaane se game ruk jati hai, awaaz pehle tap ke baad shuru hoti hai, aur page scroll nahi hota
+- Game mein `reportGameOver(score)` aur `adBreak()` likhe ja sakte hain. Page par `window.MirzaHooks` khali hai, jo chahein wahan jorein. Koi SDK bundle nahi hota
+
+Upload abhi nahi hua. Woh aap ki haan ke baad hoga. Sites ke rules aur sizes `docs/PORTALS.md` mein hain, jin mein se kuch rules unverified hain.
+
 ## Docs
 
 - `docs/LANGUAGE.md`: zaban ke words, types, functions aur error messages
 - `docs/GAME-API.md`: game ke built-in functions
 - `docs/HOW-IT-WORKS.md`: andar ka pipeline, bytecode aur record/replay
 - `docs/EXPORT.md`: game ko ek HTML file mein kaise export karein
+- `docs/PORTALS.md`: game sites par daalne ki tayyari, sizes aur checklist
 - `docs/ROADMAP.md`: kya baaki hai

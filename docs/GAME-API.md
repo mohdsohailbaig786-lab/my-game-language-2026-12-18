@@ -99,6 +99,13 @@ scene play {
 }
 ```
 
+## Portals: game over aur ad break
+
+- `reportGameOver(score)`: game over par score ko page ke `gameOver` hook tak bhejta hai. Number hona chahiye. Page par hook na ho to kuch nahi hota, game chalti rehti hai. Game over scene mein `saveBest(score)` ke baad likhna achha hai
+- `adBreak()`: page ke `adBreak(done)` hook ko bulata hai, aur game tab tak ruki rehti hai jab tak page `done()` na kahe. Game ki state nahi badalti, is liye replay wahi rehta hai. Hook na ho to kuch nahi hota
+
+Dono names builtin hain, is liye inhe variable ka naam nahi bana sakte (jaise `let adBreak = 1` galat hai).
+
 ## Randomness aur replay
 
 Random numbers seed se banay jaate hain, to same seed par same numbers aate hain. Har frame ka input record ho sakta hai aur replay ho sakta hai. Replay ka result original run ke saath match karta hai (test mein check hota hai).
