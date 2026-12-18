@@ -45,6 +45,12 @@
 - Tests ab 408 hain (`npm test`)
 - Naye built-in naam (`sort`, `join`, `floor` waghera) reserved hain. Purane programs jo inhi naamon ke variable rakhte hain, unhe naam badalna hoga
 
+## Pass 9
+- Naya example Sky Hop (platformer, 3 levels) dono dialects mein, scripted replay test ke saath, aur export + portal zip + store text draft
+- `const` (Roman Urdu `pakka`) aur `sign` helper, dono dialects aur JS backend par test hue hain
+- Playground mein galti ab line, column, source line aur caret ke saath dikhti hai, aur dropdown mein saare examples hain
+- Ye sab sirf Node mein test hua hai. Asli browser ya phone par Sky Hop ka jump, touch ya frame rate abhi nahi dekha gaya
+
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka

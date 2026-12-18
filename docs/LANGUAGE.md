@@ -118,7 +118,11 @@ Line aur column dono mein wahi rehte hain. `.mg` (English) program ki galti Engl
 
 ## Naam jo pehle se built-in hain
 
-Ye naam game ke built-in functions hain: `popLast`, `removeAt`, `contains`, `sort`, `shuffle`, `textLength`, `join`, `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`. Inhe `let` variable ya `fn` ke naam ke taur par nahi le sakte, aur error aata hai. Record field (`p.sort`) aur function ke parameter (`fn f(sqrt)`) par ye rok nahi lagti. Agar koi purana program inhi naamon ka variable ya `fn` rakhta hai, to usay naya naam dein.
+Ye naam game ke built-in functions hain: `popLast`, `removeAt`, `contains`, `sort`, `shuffle`, `textLength`, `join`, `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`, `sign`. Inhe `let` variable ya `fn` ke naam ke taur par nahi le sakte, aur error aata hai. Record field (`p.sort`) aur function ke parameter (`fn f(sqrt)`) par ye rok nahi lagti. Agar koi purana program inhi naamon ka variable ya `fn` rakhta hai, to usay naya naam dein.
+
+## const
+
+`const g = 2` (Roman Urdu `pakka g = 2`) ek aisi value hai jo baad mein badli nahi ja sakti. Dobara assign karne par error aata hai.
 
 ## Limits
 

@@ -36,6 +36,8 @@ every frame {
 - `examples/ur/maze.mgur`: wahi maze runner, Roman Urdu mein.
 - `examples/tile-pick.mg`: chhe number ki tiles ko chhote se bade tarteeb mein uthana. Left aur Right se cursor, Space se tile lena. `sort`, `join`, `removeAt` aur `continue` ka istemal hai.
 - `examples/ur/tile-pick.mgur`: wahi tile-pick, Roman Urdu mein.
+- `examples/sky-hop.mg`: platformer, gravity, jump, coins, 3 levels, title aur win screen. Left/Right se chalna, Space ya touch se jump.
+- `examples/ur/sky-hop.mgur`: wahi Sky Hop, Roman Urdu mein.
 
 ## Kaise chalayein
 
