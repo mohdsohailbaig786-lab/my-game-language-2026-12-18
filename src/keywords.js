@@ -1,0 +1,22 @@
+// The one place where the language's words live.
+// Each dialect maps its own words to the canonical keyword names the parser uses.
+// To rename a keyword, change only the left-hand side here.
+
+export const DIALECTS = {
+  en: {
+    let: 'let', fn: 'fn', if: 'if', else: 'else', while: 'while', return: 'return',
+    true: 'true', false: 'false', and: 'and', or: 'or', not: 'not',
+    when: 'when', every: 'every', start: 'start', frame: 'frame', key: 'key', touch: 'touch',
+  },
+  ur: {
+    rakho: 'let', kaam: 'fn', agar: 'if', warna: 'else', jabtak: 'while', wapas: 'return',
+    sach: 'true', jhoot: 'false', aur: 'and', ya: 'or', nahi: 'not',
+    jab: 'when', har: 'every', shuru: 'start', frame: 'frame', key: 'key', touch: 'touch',
+  },
+};
+
+// Built-in names that can also be written in a dialect (game API names stay English).
+export const BUILTIN_ALIASES = {
+  en: {},
+  ur: { likho: 'print' },
+};

@@ -1,0 +1,47 @@
+# Mirza: browser games ki chhoti zaban
+
+Mirza ek chhota coding language hai jo browser games banane ke liye bana hai. Code likhein, Mirza use check karta hai, phir game chalti hai. Do bolian hain: English (`.mg` file) aur Roman Urdu (`.mgur` file). Koi bahar ki library nahi, sirf plain JavaScript (ES modules), Node 18 ya us se naya.
+
+## Ek chhoti misaal
+
+```
+let score = 0
+when key "Enter" {
+  score = score + 1
+}
+every frame {
+  clear("#0f172a")
+  text("Score " + score, 8, 20, "white")
+}
+```
+
+## Examples
+
+- `examples/snake.mg`: saanp, arrow keys se chalta hai, khana khata hai, deewar ya apne aap se takra jaye to khel khatam. Touch se dobara shuru.
+- `examples/catch.mg`: tokri se girti bindiyan pakro. Teen chhootein to khel khatam.
+- `examples/ur/catch.mgur`: wahi catch game, Roman Urdu keywords mein.
+
+## Kaise chalayein
+
+Node 18 ya us se naya chahiye.
+
+1. Repo download karein ya clone karein.
+2. Test chalayein: `npm test`
+3. Kisi file ko check karein (bina chalaye): `node bin/check.js examples/snake.mg`
+4. Bina window ke chalayein (30 seconds ke 1800 frames, print saath dikhaye): `node bin/run.js examples/catch.mg --frames 1800`
+5. Browser mein playground: `npm start`, phir browser mein `http://localhost:8000/web/` kholen.
+
+Mirza ke saath keyword badalne ke liye `src/keywords.js` dekhein. Naam badalne ke liye `src/mirza.js` mein `LANGUAGE_NAME` ek hi jagah hai.
+
+## Kya ban chuka hai aur kya nahi
+
+Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), record aur replay, aur do dialects.
+
+Abhi nahi hai: JavaScript mein compile karne wala backend, particles, timers, scenes, asli browser ya phone par test, frame rate ka measurement, GitHub Pages par live playground. Tafseeli list `docs/ROADMAP.md` mein hai.
+
+## Docs
+
+- `docs/LANGUAGE.md`: zaban ke words, types, functions aur error messages
+- `docs/GAME-API.md`: game ke built-in functions
+- `docs/HOW-IT-WORKS.md`: andar ka pipeline, bytecode aur record/replay
+- `docs/ROADMAP.md`: kya baaki hai

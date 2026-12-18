@@ -1,0 +1,174 @@
+// Snake on a 20 x 25 grid. Arrow keys steer. Eat the red food to grow.
+// Hitting a wall or yourself ends the game. Touch to play again.
+
+let cell = 16
+let cols = 20
+let rows = 25
+let xs = newList()
+let ys = newList()
+let dx = 1
+let dy = 0
+let grow = 0
+let timer = 0
+let score = 0
+let over = false
+let foodX = 0
+let foodY = 0
+
+fn placeFood() {
+  let free = false
+  while not free {
+    foodX = randInt(0, cols - 1)
+    foodY = randInt(0, rows - 1)
+    free = true
+    let i = 0
+    while i < size(xs) {
+      if at(xs, i) == foodX and at(ys, i) == foodY {
+        free = false
+      }
+      i = i + 1
+    }
+  }
+}
+
+fn reset() {
+  xs = newList()
+  ys = newList()
+  push(xs, 5)
+  push(ys, 12)
+  push(xs, 4)
+  push(ys, 12)
+  push(xs, 3)
+  push(ys, 12)
+  dx = 1
+  dy = 0
+  grow = 0
+  timer = 0
+  score = 0
+  over = false
+  placeFood()
+}
+
+fn endGame() {
+  over = true
+  saveBest(score)
+  shake(6)
+}
+
+// A snake cannot turn straight back onto its own neck.
+fn turn(nx, ny) {
+  let reverse = size(xs) > 1 and at(xs, 0) + nx == at(xs, 1) and at(ys, 0) + ny == at(ys, 1)
+  if not reverse {
+    dx = nx
+    dy = ny
+  }
+}
+
+fn step() {
+  let hx = at(xs, 0) + dx
+  let hy = at(ys, 0) + dy
+  if hx < 0 or hy < 0 or hx >= cols or hy >= rows {
+    endGame()
+    return 0
+  }
+  let i = 0
+  while i < size(xs) {
+    if at(xs, i) == hx and at(ys, i) == hy {
+      endGame()
+      return 0
+    }
+    i = i + 1
+  }
+  let eat = hx == foodX and hy == foodY
+  if eat {
+    score = score + 1
+    grow = grow + 3
+    beep(660, 60)
+  }
+  // Add one cell at the end, shift every cell one place back, then put the head in front.
+  push(xs, 0)
+  push(ys, 0)
+  let k = size(xs) - 1
+  while k > 0 {
+    setAt(xs, k, at(xs, k - 1))
+    setAt(ys, k, at(ys, k - 1))
+    k = k - 1
+  }
+  setAt(xs, 0, hx)
+  setAt(ys, 0, hy)
+  if grow > 0 {
+    grow = grow - 1
+  } else {
+    removeLast(xs)
+    removeLast(ys)
+  }
+  if eat {
+    placeFood()
+  }
+}
+
+fn draw() {
+  clear("#0f172a")
+  let i = 0
+  while i < size(xs) {
+    let color = "#4ade80"
+    if i == 0 {
+      color = "#bef264"
+    }
+    rect(at(xs, i) * cell + 1, at(ys, i) * cell + 1, cell - 2, cell - 2, color)
+    i = i + 1
+  }
+  rect(foodX * cell + 3, foodY * cell + 3, cell - 6, cell - 6, "#f87171")
+  text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
+  if over {
+    text("Game over. Touch to play again", 12, 200, "white")
+  }
+}
+
+when start {
+  reset()
+}
+
+when key "ArrowLeft" {
+  turn(-1, 0)
+}
+
+when key "ArrowRight" {
+  turn(1, 0)
+}
+
+when key "ArrowUp" {
+  turn(0, -1)
+}
+
+when key "ArrowDown" {
+  turn(0, 1)
+}
+
+// Touch: restart after game over, otherwise steer toward the finger.
+when touch {
+  if over {
+    reset()
+  } else {
+    let ax = pointerX() - (at(xs, 0) * cell + cell / 2)
+    let ay = pointerY() - (at(ys, 0) * cell + cell / 2)
+    if ax > 0 and ax * ax > ay * ay {
+      turn(1, 0)
+    } else if ax < 0 and ax * ax > ay * ay {
+      turn(-1, 0)
+    } else if ay > 0 {
+      turn(0, 1)
+    } else {
+      turn(0, -1)
+    }
+  }
+}
+
+every frame {
+  timer = timer + 1
+  if not over and timer >= 6 {
+    timer = 0
+    step()
+  }
+  draw()
+}

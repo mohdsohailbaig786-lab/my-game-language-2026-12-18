@@ -1,0 +1,211 @@
+// Step 2: tokens -> syntax tree. Expressions use a Pratt (precedence climbing) parser.
+// Statements do not need semicolons: a new line or a new keyword starts the next one.
+
+import { MgError } from './errors.js';
+
+const PREC = { or: 1, and: 2, '==': 3, '!=': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
+const UNARY_PREC = 7;
+
+export function parse(tokens) {
+  let p = 0;
+  const cur = () => tokens[p];
+  const peekAt = (k) => tokens[Math.min(p + k, tokens.length - 1)];
+  const isOp = (v, t = cur()) => t.type === 'op' && t.value === v;
+  const isKw = (v, t = cur()) => t.type === 'kw' && t.value === v;
+  const next = () => tokens[p++];
+  const describe = (t) => {
+    if (t.type === 'eof') return 'the end of the file';
+    if (t.type === 'str') return `the text ${t.text}`;
+    if (t.type === 'num') return `the number ${t.value}`;
+    return `"${t.text}"`;
+  };
+  const fail = (message, t = cur(), hint = null) => {
+    throw new MgError(message, { line: t.line, col: t.col, hint });
+  };
+  const expectOp = (v) => {
+    if (!isOp(v)) fail(`I expected "${v}" here but found ${describe(cur())}`);
+    return next();
+  };
+  const expectId = (what) => {
+    if (cur().type !== 'id') fail(`I expected ${what} here but found ${describe(cur())}`);
+    return next();
+  };
+  const node = (t, props) => ({ ...props, line: t.line, col: t.col });
+
+  function parseBlock() {
+    const open = expectOp('{');
+    const body = [];
+    while (!isOp('}')) {
+      if (cur().type === 'eof') fail('This block is not closed. Add a "}" after its last line', open);
+      body.push(parseStmt());
+    }
+    next();
+    return body;
+  }
+
+  function parseIf() {
+    const t = next();
+    const cond = parseExpr(0);
+    const then = parseBlock();
+    let els = null;
+    if (isKw('else')) {
+      next();
+      els = isKw('if') ? [parseIf()] : parseBlock();
+    }
+    return node(t, { t: 'If', cond, then, else: els });
+  }
+
+  function parseFn() {
+    const t = next();
+    const nameTok = expectId('a name for the fn after "fn"');
+    expectOp('(');
+    const params = [];
+    if (!isOp(')')) {
+      for (;;) {
+        const pt = expectId('a parameter name');
+        params.push({ name: pt.value, line: pt.line, col: pt.col });
+        if (!isOp(',')) break;
+        next();
+      }
+    }
+    expectOp(')');
+    const body = parseBlock();
+    return node(t, { t: 'Fn', name: nameTok.value, params, body });
+  }
+
+  function parseStmt() {
+    const t = cur();
+    if (t.type === 'kw') {
+      switch (t.value) {
+        case 'let': {
+          next();
+          const nameTok = expectId('a name after "let"');
+          expectOp('=');
+          return node(t, { t: 'Let', name: nameTok.value, init: parseExpr(0) });
+        }
+        case 'fn':
+          return parseFn();
+        case 'if':
+          return parseIf();
+        case 'while': {
+          next();
+          const cond = parseExpr(0);
+          return node(t, { t: 'While', cond, body: parseBlock() });
+        }
+        case 'return': {
+          next();
+          const sameLine = cur().line === t.line;
+          const value = sameLine && !isOp('}') && cur().type !== 'eof' ? parseExpr(0) : null;
+          return node(t, { t: 'Return', value });
+        }
+        default:
+          fail(`The word "${t.text}" cannot start a line here`, t);
+      }
+    }
+    if (t.type === 'id' && isOp('=', peekAt(1))) {
+      next();
+      next();
+      return node(t, { t: 'Assign', name: t.value, value: parseExpr(0) });
+    }
+    const expr = parseExpr(0);
+    if (expr.t !== 'Call') {
+      fail('Only a function call can stand alone on a line. To keep a value, use "let" or "name = value"', t);
+    }
+    return node(t, { t: 'ExprStmt', expr });
+  }
+
+  function parseHandler() {
+    const t = next();
+    if (t.value === 'every') {
+      if (!isKw('frame')) fail('After "every" I expected "frame". Example: every frame { ... }');
+      next();
+      return node(t, { t: 'Handler', kind: 'frame', key: null, body: parseBlock() });
+    }
+    if (isKw('start')) {
+      next();
+      return node(t, { t: 'Handler', kind: 'start', key: null, body: parseBlock() });
+    }
+    if (isKw('touch')) {
+      next();
+      return node(t, { t: 'Handler', kind: 'touch', key: null, body: parseBlock() });
+    }
+    if (isKw('key')) {
+      next();
+      if (cur().type !== 'str') fail('Write the key name in quotes. Example: when key "ArrowLeft" { ... }');
+      const key = next().value;
+      return node(t, { t: 'Handler', kind: 'key', key, body: parseBlock() });
+    }
+    return fail('After "when" I expected start, key or touch. Example: when start { ... }', t);
+  }
+
+  function parseExpr(minPrec) {
+    let left = parsePrefix();
+    for (;;) {
+      const t = cur();
+      const isLogic = t.type === 'kw' && (t.value === 'and' || t.value === 'or');
+      const isBin = t.type === 'op' && PREC[t.value] !== undefined;
+      if (!isLogic && !isBin) break;
+      const prec = PREC[t.value];
+      if (prec <= minPrec) break;
+      next();
+      const right = parseExpr(prec);
+      left = isLogic
+        ? node(t, { t: 'Logic', op: t.value, left, right })
+        : node(t, { t: 'Bin', op: t.value, left, right });
+    }
+    return left;
+  }
+
+  function parsePrefix() {
+    const t = next();
+    switch (t.type) {
+      case 'num':
+        return node(t, { t: 'Num', value: t.value });
+      case 'str':
+        return node(t, { t: 'Str', value: t.value });
+      case 'id': {
+        if (isOp('(')) {
+          next();
+          const args = [];
+          if (!isOp(')')) {
+            for (;;) {
+              args.push(parseExpr(0));
+              if (!isOp(',')) break;
+              next();
+            }
+          }
+          expectOp(')');
+          return node(t, { t: 'Call', name: t.value, args });
+        }
+        return node(t, { t: 'Var', name: t.value });
+      }
+      case 'kw':
+        if (t.value === 'true' || t.value === 'false') return node(t, { t: 'Bool', value: t.value === 'true' });
+        if (t.value === 'not') return node(t, { t: 'Unary', op: 'not', expr: parseExpr(2) });
+        break;
+      case 'op':
+        if (t.value === '(') {
+          const inner = parseExpr(0);
+          expectOp(')');
+          return inner;
+        }
+        if (t.value === '-') return node(t, { t: 'Unary', op: '-', expr: parseExpr(UNARY_PREC) });
+        break;
+      default:
+        break;
+    }
+    return fail(`I did not expect ${describe(t)} here`, t);
+  }
+
+  function parseProgram() {
+    const body = [];
+    const handlers = [];
+    while (cur().type !== 'eof') {
+      if (isKw('when') || isKw('every')) handlers.push(parseHandler());
+      else body.push(parseStmt());
+    }
+    return { body, handlers };
+  }
+
+  return parseProgram();
+}

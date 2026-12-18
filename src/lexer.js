@@ -1,0 +1,106 @@
+// Step 1: text -> tokens. Each token knows its line and column for friendly errors.
+
+import { DIALECTS, BUILTIN_ALIASES } from './keywords.js';
+import { MgError } from './errors.js';
+
+const TWO_CHAR = ['==', '!=', '<=', '>='];
+const ONE_CHAR = '(){},=<>+-*/%';
+
+const isDigit = (c) => c !== undefined && c >= '0' && c <= '9';
+const isAlpha = (c) => c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_');
+const isWord = (c) => isAlpha(c) || isDigit(c);
+const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+export function lex(src, dialect = 'en') {
+  const words = DIALECTS[dialect];
+  if (!words) throw new MgError(`Unknown dialect "${dialect}"`);
+  const aliases = BUILTIN_ALIASES[dialect] || {};
+  const tokens = [];
+  const n = src.length;
+  let i = 0;
+  let line = 1;
+  let lineStart = 0;
+
+  while (i < n) {
+    const ch = src[i];
+    const col = i - lineStart + 1;
+
+    if (ch === '\n') {
+      line++;
+      i++;
+      lineStart = i;
+      continue;
+    }
+    if (ch === ' ' || ch === '\t' || ch === '\r') {
+      i++;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '/') {
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    if (isDigit(ch)) {
+      let j = i;
+      let dot = false;
+      while (j < n && (isDigit(src[j]) || (src[j] === '.' && !dot && isDigit(src[j + 1])))) {
+        if (src[j] === '.') dot = true;
+        j++;
+      }
+      tokens.push({ type: 'num', value: Number(src.slice(i, j)), text: src.slice(i, j), line, col });
+      i = j;
+      continue;
+    }
+    if (isAlpha(ch)) {
+      let j = i;
+      while (j < n && isWord(src[j])) j++;
+      const word = src.slice(i, j);
+      let tok;
+      if (has(words, word)) tok = { type: 'kw', value: words[word] };
+      else if (has(aliases, word)) tok = { type: 'id', value: aliases[word] };
+      else tok = { type: 'id', value: word };
+      tokens.push({ ...tok, text: word, line, col });
+      i = j;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      let out = '';
+      for (;;) {
+        if (j >= n || src[j] === '\n') {
+          throw new MgError('This text is not closed. Add a " at its end', { line, col });
+        }
+        const c = src[j];
+        if (c === '"') break;
+        if (c === '\\') {
+          const e = src[j + 1];
+          out += e === 'n' ? '\n' : e === 't' ? '\t' : e;
+          j += 2;
+          continue;
+        }
+        out += c;
+        j++;
+      }
+      tokens.push({ type: 'str', value: out, text: src.slice(i, j + 1), line, col });
+      i = j + 1;
+      continue;
+    }
+    const two = src.substr(i, 2);
+    if (TWO_CHAR.includes(two)) {
+      tokens.push({ type: 'op', value: two, text: two, line, col });
+      i += 2;
+      continue;
+    }
+    if (ch === '!') {
+      throw new MgError('Use the word "not" instead of "!"', { line, col });
+    }
+    if (ONE_CHAR.includes(ch)) {
+      tokens.push({ type: 'op', value: ch, text: ch, line, col });
+      i++;
+      continue;
+    }
+    throw new MgError(`I do not know the character "${ch}"`, { line, col });
+  }
+
+  tokens.push({ type: 'eof', value: '', text: '', line, col: i - lineStart + 1 });
+  return tokens;
+}

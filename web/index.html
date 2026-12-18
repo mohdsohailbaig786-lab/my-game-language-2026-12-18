@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ur">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mirza playground</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b1220; color: #e5e7eb; margin: 0; padding: 12px; }
+    h1 { font-size: 20px; margin: 4px 0 10px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+    textarea { width: 360px; height: 360px; background: #111827; color: #e5e7eb; border: 1px solid #374151; font: 13px monospace; padding: 8px; }
+    canvas { background: #0f172a; border: 1px solid #374151; touch-action: none; }
+    button, select { font-size: 15px; padding: 6px 12px; margin-right: 6px; }
+    #msg { white-space: pre-wrap; font: 13px monospace; min-height: 40px; margin-top: 8px; color: #fca5a5; }
+    #out { white-space: pre-wrap; font: 13px monospace; color: #a7f3d0; }
+  </style>
+</head>
+<body>
+  <h1>Mirza playground</h1>
+  <div>
+    <select id="pick"></select>
+    <button id="run">Chalao</button>
+    <button id="stop">Roko</button>
+  </div>
+  <div class="row">
+    <textarea id="src" spellcheck="false"></textarea>
+    <div>
+      <canvas id="screen" width="320" height="400"></canvas>
+      <div id="out"></div>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <script type="module">
+    import { createGame, check, dialectFor } from '../src/mirza.js';
+    import { startLoop } from '../src/game.js';
+
+    const EXAMPLES = [
+      ['Snake (English)', 'snake.mg', 'en'],
+      ['Catch (English)', 'catch.mg', 'en'],
+      ['Catch (Roman Urdu)', 'ur/catch.mgur', 'ur'],
+    ];
+    const src = document.getElementById('src');
+    const pick = document.getElementById('pick');
+    const msg = document.getElementById('msg');
+    const out = document.getElementById('out');
+    const canvas = document.getElementById('screen');
+    const ctx = canvas.getContext('2d');
+    let stopLoop = null;
+    let current = null;
+
+    EXAMPLES.forEach(([label], i) => pick.add(new Option(label, i)));
+
+    async function loadExample(i) {
+      const [, file] = EXAMPLES[i];
+      const text = await (await fetch(`../examples/${file}`)).text();
+      src.value = text;
+      return text;
+    }
+
+    function run() {
+      stop();
+      msg.textContent = '';
+      out.textContent = '';
+      const [, file, dialect] = EXAMPLES[pick.value];
+      const r = check(src.value, { dialect });
+      if (!r.ok) {
+        msg.textContent = r.errors.join('\n');
+        return;
+      }
+      try {
+        const storage = window.localStorage;
+        current = createGame(src.value, {
+          dialect,
+          ctx,
+          storage,
+          onPrint: (line) => { out.textContent += line + '\n'; },
+          audioCtor: window.AudioContext,
+        });
+        current.game.start();
+        stopLoop = startLoop(current.game, {
+          onError: (err) => { msg.textContent = err.format ? err.format() : 'Something went wrong.'; },
+        });
+      } catch (err) {
+        msg.textContent = err.format ? err.format() : 'Something went wrong.';
+      }
+    }
+
+    function stop() {
+      if (stopLoop) stopLoop();
+      stopLoop = null;
+    }
+
+    const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'];
+    window.addEventListener('keydown', (e) => {
+      if (!current) return;
+      if (KEYS.includes(e.key)) { e.preventDefault(); current.game.press(e.key); }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (current && KEYS.includes(e.key)) current.game.release(e.key);
+    });
+    const pointer = (e, down) => {
+      if (!current) return;
+      const r = canvas.getBoundingClientRect();
+      const x = ((e.clientX - r.left) * canvas.width) / r.width;
+      const y = ((e.clientY - r.top) * canvas.height) / r.height;
+      current.game.setPointer(x, y, down);
+    };
+    canvas.addEventListener('pointerdown', (e) => pointer(e, true));
+    canvas.addEventListener('pointermove', (e) => pointer(e, e.buttons === 1));
+    canvas.addEventListener('pointerup', (e) => pointer(e, false));
+
+    document.getElementById('run').addEventListener('click', run);
+    document.getElementById('stop').addEventListener('click', stop);
+    pick.addEventListener('change', async () => { await loadExample(pick.value); run(); });
+    loadExample(0);
+  </script>
+</body>
+</html>

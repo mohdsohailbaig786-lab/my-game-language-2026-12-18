@@ -1,0 +1,89 @@
+// Catch: tokri ko arrow keys ya ungli se hilao.
+// Peeli bindiyan pakro. Teen chhootein to khel khatam. Enter ya touch se dobara shuru.
+
+rakho tokriX = 140
+rakho tokriY = 360
+rakho tokriW = 40
+rakho tokriH = 14
+rakho giriX = 0
+rakho giriY = 0
+rakho giriRaftar = 2
+rakho pakri = 0
+rakho chhooti = 0
+rakho khatam = jhoot
+
+kaam girao() {
+  giriX = randInt(0, 310)
+  giriY = 0
+}
+
+kaam dobaraShuru() {
+  tokriX = 140
+  pakri = 0
+  chhooti = 0
+  giriRaftar = 2
+  khatam = jhoot
+  girao()
+}
+
+kaam draw() {
+  clear("#0f172a")
+  rect(tokriX, tokriY, tokriW, tokriH, "#38bdf8")
+  circle(giriX + 5, giriY + 5, 5, "#facc15")
+  text("Pakri " + pakri + "   Chhooti " + chhooti, 8, 20, "white")
+  agar khatam {
+    text("Khel khatam. Enter ya touch dabao, dobara khelne ke liye", 10, 200, "white")
+  }
+}
+
+jab shuru {
+  girao()
+}
+
+jab key "Enter" {
+  agar khatam {
+    dobaraShuru()
+  }
+}
+
+jab touch {
+  agar khatam {
+    dobaraShuru()
+  }
+}
+
+har frame {
+  agar nahi khatam {
+    agar keyDown("ArrowLeft") {
+      tokriX = tokriX - 5
+    }
+    agar keyDown("ArrowRight") {
+      tokriX = tokriX + 5
+    }
+    agar pointerDown() {
+      tokriX = pointerX() - tokriW / 2
+    }
+    agar tokriX < 0 {
+      tokriX = 0
+    }
+    agar tokriX > 320 - tokriW {
+      tokriX = 320 - tokriW
+    }
+    giriY = giriY + giriRaftar
+    agar hit(tokriX, tokriY, tokriW, tokriH, giriX, giriY, 10, 10) {
+      pakri = pakri + 1
+      giriRaftar = giriRaftar + 0.1
+      beep(520, 50)
+      girao()
+    } warna agar giriY > 400 {
+      chhooti = chhooti + 1
+      girao()
+      agar chhooti >= 3 {
+        khatam = sach
+        saveBest(pakri)
+        shake(6)
+      }
+    }
+  }
+  draw()
+}

@@ -1,0 +1,301 @@
+// Game API: the built-in functions a program can call, drawing on a canvas-like
+// context, keyboard and pointer input, seeded random numbers, sound, the saved best
+// score, and deterministic record and replay of every frame's input.
+
+import { MgError } from './errors.js';
+import { show } from './ops.js';
+
+export const WIDTH = 320;
+export const HEIGHT = 400;
+export const STEP_MS = 1000 / 60;
+const BEST_KEY = 'mirza-best';
+
+// Small, fast, seeded generator (mulberry32). Same seed gives the same numbers every time.
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const WANT = { n: 'a number', s: 'some text', l: 'a list' };
+
+function checkArg(name, kind, v, i) {
+  if (kind === 'a') return;
+  const ok = kind === 'n' ? typeof v === 'number' : kind === 's' ? typeof v === 'string' : Array.isArray(v);
+  if (!ok) throw new MgError(`"${name}" needs ${WANT[kind]} for value ${i + 1}, but got ${show(v)}`);
+}
+
+function fmt(v) {
+  if (Array.isArray(v)) return `[${v.map(fmt).join(', ')}]`;
+  if (v === undefined) return 'nothing';
+  return String(v);
+}
+
+function index(list, i, name) {
+  if (!Number.isInteger(i) || i < 0 || i >= list.length) {
+    throw new MgError(`"${name}" position ${i} is outside the list (its size is ${list.length})`);
+  }
+  return i;
+}
+
+// [name, argument kinds (a = any, n = number, s = text, l = list), implementation]
+const DEFS = [
+  ['print', 'a', (g, v) => g.print(fmt(v))],
+  ['clear', 's', (g, c) => g.clear(c)],
+  ['rect', 'nnnns', (g, x, y, w, h, c) => g.rect(x, y, w, h, c)],
+  ['circle', 'nnns', (g, x, y, r, c) => g.circle(x, y, r, c)],
+  ['text', 'snns', (g, s, x, y, c) => g.text(s, x, y, c)],
+  ['keyDown', 's', (g, k) => g.keys.has(k)],
+  ['pointerX', '', (g) => g.pointer.x],
+  ['pointerY', '', (g) => g.pointer.y],
+  ['pointerDown', '', (g) => g.pointer.down],
+  ['hit', 'nnnnnnnn', (g, ax, ay, aw, ah, bx, by, bw, bh) =>
+    ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah],
+  ['near', 'nnnnn', (g, ax, ay, bx, by, r) => (ax - bx) ** 2 + (ay - by) ** 2 <= r * r],
+  ['rand', '', (g) => g.random()],
+  ['randInt', 'nn', (g, lo, hi) => {
+    const a = Math.ceil(lo);
+    const b = Math.floor(hi);
+    if (b < a) throw new MgError('"randInt" needs the smaller number first');
+    return a + Math.floor(g.random() * (b - a + 1));
+  }],
+  ['beep', 'nn', (g, freq, ms) => g.beep(freq, ms)],
+  ['bestScore', '', (g) => g.best()],
+  ['saveBest', 'n', (g, n) => g.saveBest(n)],
+  ['ease', 'nnn', (g, a, b, t) => a + (b - a) * (1 - (1 - Math.min(1, Math.max(0, t))) ** 3)],
+  ['shake', 'n', (g, amount) => g.shake(amount)],
+  ['newList', '', () => []],
+  ['push', 'la', (g, l, v) => {
+    l.push(v);
+  }],
+  ['size', 'l', (g, l) => l.length],
+  ['at', 'ln', (g, l, i) => l[index(l, i, 'at')]],
+  ['setAt', 'lna', (g, l, i, v) => {
+    l[index(l, i, 'setAt')] = v;
+  }],
+  ['removeLast', 'l', (g, l) => {
+    if (l.length === 0) throw new MgError('"removeLast" needs a list that is not empty');
+    l.pop();
+  }],
+];
+
+const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));
+
+// Name -> number of values. The resolver uses this to check every call.
+export const BUILTINS = new Map(DEFS.map(([name, sig]) => [name, sig.length]));
+
+export class Game {
+  constructor({
+    ctx = null,
+    width = WIDTH,
+    height = HEIGHT,
+    seed = 1,
+    storage = null,
+    reducedMotion = false,
+    audioCtor = null,
+    onPrint = null,
+  } = {}) {
+    this.ctx = ctx;
+    this.width = width;
+    this.height = height;
+    this.seed = seed;
+    this.random = mulberry32(seed);
+    this.storage = storage;
+    this.reducedMotion = reducedMotion;
+    this.audioCtor = audioCtor;
+    this.onPrint = onPrint;
+    this.audio = null;
+    this.bestMem = 0;
+    this.keys = new Set();
+    this.pointer = { x: 0, y: 0, down: false };
+    this.pendingKeys = [];
+    this.pendingTouches = 0;
+    this.frames = 0;
+    this.shakeAmount = 0;
+    this.recording = null;
+    this.vm = null;
+  }
+
+  attach(vm) {
+    this.vm = vm;
+  }
+
+  call(name, args) {
+    const def = TABLE.get(name);
+    if (!def) throw new MgError(`Unknown function "${name}"`);
+    [...def.sig].forEach((kind, i) => checkArg(name, kind, args[i], i));
+    return def.fn(this, ...args);
+  }
+
+  print(line) {
+    if (this.onPrint) this.onPrint(line);
+  }
+
+  offset() {
+    return this.shakeAmount > 0 ? Math.round(Math.sin(this.frames * 2.3) * this.shakeAmount) : 0;
+  }
+
+  clear(color) {
+    if (!this.ctx) return;
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(0, 0, this.width, this.height);
+  }
+
+  rect(x, y, w, h, color) {
+    if (!this.ctx) return;
+    const o = this.offset();
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(x + o, y + o, w, h);
+  }
+
+  circle(x, y, r, color) {
+    if (!this.ctx) return;
+    const o = this.offset();
+    const c = this.ctx;
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x + o, y + o, r, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  text(s, x, y, color) {
+    if (!this.ctx) return;
+    const o = this.offset();
+    this.ctx.fillStyle = color;
+    this.ctx.font = '16px monospace';
+    this.ctx.fillText(s, x + o, y + o);
+  }
+
+  best() {
+    try {
+      const v = Number(this.storage ? this.storage.getItem(BEST_KEY) : this.bestMem);
+      return Number.isFinite(v) ? v : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  saveBest(n) {
+    if (n <= this.best()) return;
+    this.bestMem = n;
+    try {
+      if (this.storage) this.storage.setItem(BEST_KEY, String(n));
+    } catch {
+      // Saving is optional: the game keeps working without storage.
+    }
+  }
+
+  beep(freq, ms) {
+    // Sound is optional: with no audio support this does nothing.
+    try {
+      const Ctor = this.audioCtor || (typeof AudioContext !== 'undefined' ? AudioContext : null);
+      if (!Ctor) return;
+      this.audio = this.audio || new Ctor();
+      const osc = this.audio.createOscillator();
+      const gain = this.audio.createGain();
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      gain.connect(this.audio.destination);
+      osc.start();
+      osc.stop(this.audio.currentTime + ms / 1000);
+    } catch {
+      // ignored on purpose
+    }
+  }
+
+  shake(amount) {
+    if (this.reducedMotion) return;
+    this.shakeAmount = Math.max(this.shakeAmount, Math.min(amount, 12));
+  }
+
+  start() {
+    this.vm.runMain();
+    this.vm.event('start', null);
+  }
+
+  press(name) {
+    if (!this.keys.has(name)) this.pendingKeys.push(name);
+    this.keys.add(name);
+  }
+
+  release(name) {
+    this.keys.delete(name);
+  }
+
+  setPointer(x, y, down) {
+    const was = this.pointer.down;
+    this.pointer = { x, y, down };
+    if (down && !was) this.pendingTouches++;
+  }
+
+  // One fixed step. Input that arrived since the last step is handled first.
+  tick() {
+    const entry = {
+      keys: this.pendingKeys,
+      touches: this.pendingTouches,
+      held: [...this.keys],
+      pointer: { ...this.pointer },
+    };
+    this.pendingKeys = [];
+    this.pendingTouches = 0;
+    if (this.recording) this.recording.push(entry);
+    this.advance(entry);
+  }
+
+  advance(entry) {
+    for (const k of entry.keys) this.vm.event('key', k);
+    for (let i = 0; i < entry.touches; i++) this.vm.event('touch', null);
+    this.vm.event('frame', null);
+    this.frames++;
+    this.shakeAmount *= 0.85;
+    if (this.shakeAmount < 0.5) this.shakeAmount = 0;
+  }
+
+  record() {
+    this.recording = [];
+    return this.recording;
+  }
+
+  replay(log) {
+    for (const entry of log) {
+      this.keys = new Set(entry.held);
+      this.pointer = { ...entry.pointer };
+      this.advance(entry);
+    }
+  }
+}
+
+// Browser loop: runs fixed steps against the screen clock. Returns a stop function.
+export function startLoop(game, { onError = () => {} } = {}) {
+  let last = null;
+  let acc = 0;
+  let id = null;
+  let running = true;
+  const frame = (now) => {
+    if (!running) return;
+    if (last === null) last = now;
+    acc += Math.min(250, now - last);
+    last = now;
+    try {
+      while (acc >= STEP_MS) {
+        game.tick();
+        acc -= STEP_MS;
+      }
+    } catch (err) {
+      running = false;
+      onError(err);
+      return;
+    }
+    id = requestAnimationFrame(frame);
+  };
+  id = requestAnimationFrame(frame);
+  return () => {
+    running = false;
+    if (id !== null) cancelAnimationFrame(id);
+  };
+}
