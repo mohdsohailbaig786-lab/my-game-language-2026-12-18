@@ -18,3 +18,10 @@ test('check: a missing file gives a friendly message, not a stack trace', () => 
   assert.ok(res.out.includes('Galti: file nahi mili: no-such-game.mg'), res.out);
   assert.ok(!res.out.includes('    at '), 'no stack trace');
 });
+
+test('run: a missing file gives a friendly message, not a stack trace', () => {
+  const res = run('run.js', ['no-such-game.mg']);
+  assert.equal(res.status, 2);
+  assert.ok(res.out.includes('Galti: file nahi mili: no-such-game.mg'), res.out);
+  assert.ok(!res.out.includes('    at '), 'no stack trace');
+});

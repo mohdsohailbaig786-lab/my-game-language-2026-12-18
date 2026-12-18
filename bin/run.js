@@ -28,7 +28,13 @@ for (let i = 0; i < args.length; i++) {
 }
 
 const path = resolvePath(file);
-const src = readFileSync(path, 'utf8');
+let src;
+try {
+  src = readFileSync(path, 'utf8');
+} catch {
+  console.error(`Galti: file nahi mili: ${file}. Naam aur jagah check karein`);
+  process.exit(2);
+}
 try {
   const { game } = createGame(src, {
     dialect: dialectFor(basename(path)),
