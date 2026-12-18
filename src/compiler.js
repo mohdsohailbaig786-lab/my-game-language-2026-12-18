@@ -139,6 +139,9 @@ export function compile(prog, res) {
     else E.emit(OP.STOREG, ref.index);
   }
 
+  // The loops being written, innermost last. break and continue jump to the places recorded here.
+  const loops = [];
+
   function genStmts(list, E) {
     for (const s of list) genStmt(s, E);
   }
@@ -172,11 +175,25 @@ export function compile(prog, res) {
         const top = E.here();
         genExpr(s.cond, E);
         const jf = E.emit(OP.JF, 0);
+        const loop = { breaks: [], continues: [] };
+        loops.push(loop);
         genStmts(s.body, E);
+        // "continue" lands here, just before the step, so the step still runs.
+        const cont = E.here();
+        for (const at of loop.continues) E.patch(at, cont);
+        genStmts(s.step, E);
         E.emit(OP.JMP, top);
+        loops.pop();
         E.patch(jf, E.here());
+        for (const at of loop.breaks) E.patch(at, E.here());
         return;
       }
+      case 'Break':
+        loops[loops.length - 1].breaks.push(E.emit(OP.JMP, 0));
+        return;
+      case 'Continue':
+        loops[loops.length - 1].continues.push(E.emit(OP.JMP, 0));
+        return;
       case 'SetField':
         genExpr(s.obj, E);
         genExpr(s.value, E);

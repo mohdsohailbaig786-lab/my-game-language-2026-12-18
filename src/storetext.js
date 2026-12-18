@@ -1,4 +1,4 @@
-// Draft store texts for the three example games, in English and Hinglish (Roman Urdu).
+// Draft store texts for the example games, in English and Hinglish (Roman Urdu).
 // These are drafts for the member to read and change. Nothing here is posted anywhere.
 // Style rules (checked by tests): no exclamation marks, no emoji, plain words.
 export const GAMES = [
@@ -39,6 +39,19 @@ export const GAMES = [
     controls: {
       en: 'Arrow keys move one step at a time. On a phone, use the touch buttons under the game. Enter or touch starts.',
       hi: 'Arrow keys se ek step chalein. Phone par game ke neeche ke touch buttons use karein. Enter ya touch se shuru karein.',
+    },
+  },
+  {
+    slug: 'tile-pick',
+    file: 'tile-pick.mg',
+    title: 'Tile Pick',
+    short: {
+      en: 'Six number tiles come out shuffled. Take them from smallest to biggest, with as few mistakes as you can.',
+      hi: 'Chhe number ki tiles bikhri hui aati hain. Inhe chhote se bade tarteeb mein uthayein, aur kam se kam ghalti karein.',
+    },
+    controls: {
+      en: 'Left and Right arrow keys move the cursor. Space takes the tile. Enter starts a new round. On a phone, use the buttons under the game.',
+      hi: 'Left aur Right arrow keys se cursor chalayein. Space se tile lein. Enter se nayi baazi shuru karein. Phone par game ke neeche ke buttons use karein.',
     },
   },
 ];

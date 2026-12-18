@@ -34,6 +34,8 @@ every frame {
 - `examples/ur/coins.mgur`: wahi sikka jumping game, Roman Urdu mein.
 - `examples/maze.mg`: maze runner. Teen maze hain, har maze mein saare peele gem jama karke hari exit tak jana hai. Ghosts corridor mein chalte hain, ghost se ek zindagi jaati hai. Scenes, records, sprites, timers, sounds aur saved best score ka istemal hai.
 - `examples/ur/maze.mgur`: wahi maze runner, Roman Urdu mein.
+- `examples/tile-pick.mg`: chhe number ki tiles ko chhote se bade tarteeb mein uthana. Left aur Right se cursor, Space se tile lena. `sort`, `join`, `removeAt` aur `continue` ka istemal hai.
+- `examples/ur/tile-pick.mgur`: wahi tile-pick, Roman Urdu mein.
 
 ## Kaise chalayein
 
@@ -57,6 +59,8 @@ Naya: particles (`burst`, `particleCount`), jo scene ke andar chhote dhabbe bana
 Naya: JavaScript backend (`src/jsbackend.js`), jo har example par VM ke barabar nateeja deta hai (frame by frame test). Aur ek HTML file wala export (`bin/export.js`), jis ki teen games `exports/` mein hain. Tafseel `docs/EXPORT.md` mein.
 
 Abhi nahi hai: asli browser, phone aur sound par test (playground sirf Node mein parse aur DOM stubs se test hua hai, awaaz kabhi suni nahi gayi), aur frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
+
+Speed ka measure: `node bin/bench.js`. Ye aap ki machine par chalta hai aur jo numbers aate hain wahi dikhata hai. Browser ya phone par ye test nahi hua.
 
 ## Portals (game sites par daalna)
 

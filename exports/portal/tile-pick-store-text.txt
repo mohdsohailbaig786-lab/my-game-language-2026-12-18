@@ -1,0 +1,15 @@
+Tile Pick
+
+Short description (English)
+Six number tiles come out shuffled. Take them from smallest to biggest, with as few mistakes as you can.
+
+Short description (Hinglish)
+Chhe number ki tiles bikhri hui aati hain. Inhe chhote se bade tarteeb mein uthayein, aur kam se kam ghalti karein.
+
+Controls (English)
+Left and Right arrow keys move the cursor. Space takes the tile. Enter starts a new round. On a phone, use the buttons under the game.
+
+Controls (Hinglish)
+Left aur Right arrow keys se cursor chalayein. Space se tile lein. Enter se nayi baazi shuru karein. Phone par game ke neeche ke buttons use karein.
+
+Draft only. Nothing is uploaded. Check the site's current rules before you submit.

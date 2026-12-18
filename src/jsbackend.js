@@ -158,6 +158,9 @@ function generate(prog, res, dialect) {
   };
   const here = () => posFor(pos[0], pos[1]);
   const shapes = [];
+  // Loops being written (innermost last) and a counter that makes each loop's labels unique.
+  const loops = [];
+  let loopIds = 0;
 
   function expr(e) {
     setPos(e.line, e.col);
@@ -237,9 +240,19 @@ function generate(prog, res, dialect) {
       case 'While': {
         const c = expr(s.cond);
         const p = here();
+        // Two labels per loop: L for break (leaves the loop), C for continue (leaves the body only,
+        // so the step still runs).
+        const id = ++loopIds;
+        loops.push(id);
         const inner = `${T(costOf(s.cond) + 2)}${stmts(s.body)}`;
-        return `while (ck(${c}, ${p})) {\n${inner}\n}`;
+        const after = stmts(s.step);
+        loops.pop();
+        return `L${id}: while (ck(${c}, ${p})) {\nC${id}: {\n${inner}\n}\n${after}\n}`;
       }
+      case 'Break':
+        return `${T(1)}break L${loops[loops.length - 1]};`;
+      case 'Continue':
+        return `${T(1)}break C${loops[loops.length - 1]};`;
       case 'SetField': {
         const o = expr(s.obj);
         const v = expr(s.value);

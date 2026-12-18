@@ -7,6 +7,9 @@
 - `if shart { ... } else if shart { ... } else { ... }`
 - `while shart { ... }`
 - `for naam in list { ... }`: list ke har item par ek baar chalta hai, aur `naam` us item ki value hoti hai. Roman Urdu mein `dohrao naam mein list { ... }`. Loop ka `naam` sirf loop ke andar chalta hai, loop ke baad nahi milta. Loop har round mein list ki length dekhta hai, to loop ke andar us hi list mein `push` na karein. Nayi list banayein, jaise `examples/dodge.mg` mein.
+- `break`: loop (`while` ya `for`) se abhi bahar nikalta hai. Roman Urdu mein `bahar`.
+- `continue`: loop ki baaki body chhod kar agle round par jata hai. `for` loop mein agla item lekar chalta hai. Roman Urdu mein `aage`.
+  `break` aur `continue` sirf loop ke andar chalte hain. Loop ke bahar, ya kisi function ke andar jo loop ke bahar likha ho, to error aata hai. Dono words ab zaban ke words hain, to inhe variable ka naam nahi bana sakte.
 - `fn naam(a, b) { ... }`: sirf file ke top par. `return value` se value wapas milti hai.
 - `when start { ... }`, `when key "Enter" { ... }`, `when touch { ... }`, `every frame { ... }`: game ke events.
 - `player.x = value`: record ke field ki value badalna. Neeche Records dekhein.
@@ -93,7 +96,7 @@ Shart mein sirf yes/no chalta hai. `if 5 { }` ek friendly error deta hai.
 ## Dialects
 
 - English: `.mg`
-- Roman Urdu: `.mgur`. Keywords: `rakho` (let), `kaam` (fn), `agar` (if), `warna` (else), `jabtak` (while), `dohrao` (for), `mein` (in), `wapas` (return), `sach`, `jhoot`, `aur`, `ya`, `nahi`, `jab` (when), `har` (every), `shuru` (start), `manzar` (scene), `dakhil` (enter), `badlo` (switch). `likho` print ka dusra naam hai. Game functions ke naam English mein hi rehte hain.
+- Roman Urdu: `.mgur`. Keywords: `rakho` (let), `kaam` (fn), `agar` (if), `warna` (else), `jabtak` (while), `dohrao` (for), `mein` (in), `wapas` (return), `sach`, `jhoot`, `aur`, `ya`, `nahi`, `jab` (when), `har` (every), `shuru` (start), `manzar` (scene), `dakhil` (enter), `badlo` (switch). `bahar` (break) aur `aage` (continue) bhi. `likho` print ka dusra naam hai. Game functions ke naam English mein hi rehte hain.
 
 ## Errors
 
@@ -112,6 +115,10 @@ Naam ki galti par "Did you mean" aata hai, jaise `scroe` par `score`. Bina use h
 `"scor" pehle define nahi hua (line 2, column 7)` aur neeche `Kya aap ka matlab "score" tha?`
 
 Line aur column dono mein wahi rehte hain. `.mg` (English) program ki galti English mein hi aati hai. Jis message ka Roman Urdu version abhi nahi hai, wo English mein aata hai.
+
+## Naam jo pehle se built-in hain
+
+Ye naam game ke built-in functions hain: `popLast`, `removeAt`, `contains`, `sort`, `shuffle`, `textLength`, `join`, `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos`. Inhe `let` variable ya `fn` ke naam ke taur par nahi le sakte, aur error aata hai. Record field (`p.sort`) aur function ke parameter (`fn f(sqrt)`) par ye rok nahi lagti. Agar koi purana program inhi naamon ka variable ya `fn` rakhta hai, to usay naya naam dein.
 
 ## Limits
 

@@ -112,7 +112,17 @@ export function resolve(prog, builtins) {
         return;
       case 'While':
         resolveExpr(s.cond, ctx);
+        ctx.loops++;
         resolveBlock(s.body, ctx);
+        // The step (the index bump of a "for" loop) runs after the body and when "continue" is used.
+        for (const st of s.step) resolveStmt(st, ctx);
+        ctx.loops--;
+        return;
+      case 'Break':
+        if (ctx.loops === 0) err({ en: '"break" only works inside a loop (while or for)', ur: '"bahar" sirf loop ke andar chalta hai (jabtak ya dohrao)' }, s);
+        return;
+      case 'Continue':
+        if (ctx.loops === 0) err({ en: '"continue" only works inside a loop (while or for)', ur: '"aage" sirf loop ke andar chalta hai (jabtak ya dohrao)' }, s);
         return;
       case 'Block':
         resolveBlock(s.body, ctx);
@@ -179,20 +189,20 @@ export function resolve(prog, builtins) {
     }
   }
 
-  const topCtx = { top: true, isFn: false, scopes: [], nslots: 0 };
+  const topCtx = { top: true, isFn: false, scopes: [], nslots: 0, loops: 0 };
   for (const s of prog.body) {
     if (s.t !== 'Fn') resolveStmt(s, topCtx);
   }
 
   for (const f of fnList) {
-    const ctx = { top: false, isFn: true, scopes: [new Map()], nslots: 0 };
+    const ctx = { top: false, isFn: true, scopes: [new Map()], nslots: 0, loops: 0 };
     for (const pm of f.params) declare(ctx, pm.name, pm);
     resolveBlock(f.body, ctx);
     f.nslots = ctx.nslots;
   }
 
   for (const h of prog.handlers) {
-    const ctx = { top: false, isFn: true, scopes: [new Map()], nslots: 0 };
+    const ctx = { top: false, isFn: true, scopes: [new Map()], nslots: 0, loops: 0 };
     resolveBlock(h.body, ctx);
     h.nslots = ctx.nslots;
   }

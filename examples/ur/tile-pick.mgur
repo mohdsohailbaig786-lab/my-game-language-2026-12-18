@@ -1,0 +1,119 @@
+// Tile Pick: shuffled row mein chhe number ki tiles. Left aur Right arrow keys cursor hilati hain.
+// Space dabane par cursor wali tile le kar apni row mein daal dein. Row chhote se bade number ki
+// taraf honi chahiye, to jo tile ghalat tarteeb mein aaye us par ek ghalti lagti hai.
+// Enter ya touch se row khatam hone par nayi baazi shuru hoti hai.
+
+rakho tiles = newList()
+rakho wanted = newList()
+rakho row = newList()
+rakho cursor = 0
+rakho ghalti = 0
+rakho khatam = jhoot
+
+// Chhe random tiles, aur un ki sorted copy jis se row ka milan hota hai.
+kaam taiyar() {
+  tiles = newList()
+  rakho n = 0
+  jabtak n < 6 {
+    push(tiles, randInt(1, 9))
+    n = n + 1
+  }
+  wanted = newList()
+  dohrao t mein tiles {
+    push(wanted, t)
+  }
+  sort(wanted)
+  row = newList()
+  cursor = 0
+  ghalti = 0
+  khatam = jhoot
+}
+
+// Kitni tiles is number tak ya is se chhoti hain. Bari tiles aage chhod di jaati hain.
+kaam chhotiGinti(hadd) {
+  rakho ginti = 0
+  dohrao t mein tiles {
+    agar t > hadd {
+      aage
+    }
+    ginti = ginti + 1
+  }
+  wapas ginti
+}
+
+// Cursor wali tile le leti hai. Tiles khatam hon to baazi khatam.
+kaam chuno() {
+  agar nahi khatam {
+    rakho t = removeAt(tiles, cursor)
+    agar t != at(wanted, size(row)) {
+      ghalti = ghalti + 1
+    }
+    push(row, t)
+    agar size(tiles) == 0 {
+      khatam = sach
+      saveBest(6 - ghalti)
+      sound("win")
+    } warna agar cursor >= size(tiles) {
+      cursor = size(tiles) - 1
+    }
+  }
+}
+
+kaam draw() {
+  clear("#0f172a")
+  rakho x = 20
+  rakho i = 0
+  dohrao t mein tiles {
+    agar i == cursor {
+      rect(x - 4, 170, 52, 52, "#facc15")
+    }
+    rect(x, 180, 44, 44, "#38bdf8")
+    text("" + t, x + 14, 208, "#0f172a")
+    x = x + 52
+    i = i + 1
+  }
+  text("Aap ki row: " + join(row, " "), 12, 60, "white")
+  text("Ghalti " + ghalti + "   Pura " + round(100 * size(row) / 6) + " fisad", 12, 90, "white")
+  text("Chhoti tiles baaki: " + chhotiGinti(4), 12, 120, "white")
+  agar khatam {
+    text("Khatam, " + (6 - ghalti) + " sahi. Enter ya touch se dobara khelen", 10, 280, "white")
+  }
+}
+
+jab shuru {
+  taiyar()
+}
+
+jab key "ArrowLeft" {
+  agar cursor > 0 {
+    cursor = cursor - 1
+  }
+}
+
+jab key "ArrowRight" {
+  agar cursor < size(tiles) - 1 {
+    cursor = cursor + 1
+  }
+}
+
+jab key "Space" {
+  chuno()
+}
+
+jab key "Enter" {
+  agar khatam {
+    taiyar()
+  }
+}
+
+jab touch {
+  agar khatam {
+    taiyar()
+  } warna {
+    chuno()
+  }
+}
+
+har frame {
+  draw()
+}

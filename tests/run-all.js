@@ -1,6 +1,8 @@
 // Runs every test file. Usage: npm test
 import { runAll } from './harness.js';
 import './lang.test.js';
+import './loop-control.test.js';
+import './list-text-math.test.js';
 import './game.test.js';
 import './loops.test.js';
 import './dodge.test.js';

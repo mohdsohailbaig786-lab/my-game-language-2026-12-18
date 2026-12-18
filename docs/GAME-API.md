@@ -42,6 +42,21 @@ Rang text mein dein, jaise `"#38bdf8"` ya `"white"`.
 
 Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi hain.
 
+## Lists, text aur math
+
+- `popLast(list)`: aakhri value nikal kar wapas deti hai, list ek chhoti ho jati hai. Khali list par error.
+- `removeAt(list, i)`: position `i` ki value nikal kar wapas deti hai, aur list se hata deti hai. Position list se bahar ho to wahi message aata hai jo `at` ka hai.
+- `contains(list, v)`: yes ya no. Numbers, texts aur records ke liye chalta hai.
+- `sort(list)`: list khud badalti hai. Numbers chhote se bade tarteeb mein, texts alphabet mein. Numbers aur texts ka mix ho to error.
+- `shuffle(list)`: list khud random tarteeb mein karti hai. Ek hi seed par ek hi tarteeb banti hai, to replay same rehta hai.
+- `join(list, sep)`: numbers ya texts ki list ko `sep` ke saath ek text banati hai. Records wali list par error.
+- `textLength(text)`: text mein characters ki ginti.
+- `floor(n)`, `ceil(n)`, `round(n)`: decimal number ko neeche, upar, ya qareeb ke poore number par le jata hai.
+- `sqrt(n)`: square root. Manfi number par error.
+- `sin(n)`, `cos(n)`: radian mein.
+
+Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
+
 ## Scenes ya screens
 
 Screens ke liye `scene` use karein, jo LANGUAGE.md mein Scenes mein likha hai. Scene ke andar `enter`, `every frame`, `when key` aur `when touch` likhe jaate hain, aur `switch naam` se screen badalti hai. Puraane tareeke ke liye ek variable `screen` bhi rakh sakte hain, jiski value `"title"`, `"play"` ya `"over"` ho. Poori misaal `examples/dodge.mg` mein hai (ye purane tareeke se likhi hai), aur Roman Urdu mein `examples/ur/dodge.mgur` mein.

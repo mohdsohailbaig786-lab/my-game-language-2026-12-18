@@ -63,6 +63,7 @@ const COMMITTED = [
   ['coins.mg', 'en', 'Coin Hop', 'coin-hop.html'],
   ['shooter.mg', 'en', 'Space Shooter', 'space-shooter.html'],
   ['maze.mg', 'en', 'Maze Runner', 'maze-runner.html'],
+  ['tile-pick.mg', 'en', 'Tile Pick', 'tile-pick.html'],
 ];
 for (const [example, dialect, title, out] of COMMITTED) {
   test(`export: exports/${out} matches the current build of examples/${example}`, () => {

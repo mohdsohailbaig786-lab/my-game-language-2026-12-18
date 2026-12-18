@@ -139,6 +139,48 @@ const DEFS = [
     if (l.length === 0) throw new MgError({ en: '"removeLast" needs a list that is not empty', ur: '"removeLast" ko aisi list chahiye jo khali na ho' });
     l.pop();
   }],
+  // Lists: take a value out, look for a value, sort and shuffle. Shuffle uses the seeded random numbers.
+  ['popLast', 'l', (g, l) => {
+    if (l.length === 0) throw new MgError({ en: '"popLast" needs a list that is not empty', ur: '"popLast" ko aisi list chahiye jo khali na ho' });
+    return l.pop();
+  }],
+  ['removeAt', 'ln', (g, l, i) => {
+    index(l, i, 'removeAt');
+    return l.splice(i, 1)[0];
+  }],
+  ['contains', 'la', (g, l, v) => l.includes(v)],
+  ['sort', 'l', (g, l) => {
+    const numbers = l.every((v) => typeof v === 'number');
+    const texts = l.every((v) => typeof v === 'string');
+    if (!numbers && !texts) {
+      throw new MgError({ en: '"sort" needs a list of numbers, or a list of texts (not a mix)', ur: '"sort" ko ya numbers ki list chahiye, ya texts ki list (mix nahi)' });
+    }
+    l.sort(numbers ? (a, b) => a - b : (a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  }],
+  ['shuffle', 'l', (g, l) => {
+    for (let i = l.length - 1; i > 0; i--) {
+      const j = Math.floor(g.random() * (i + 1));
+      [l[i], l[j]] = [l[j], l[i]];
+    }
+  }],
+  // Texts: length, and joining a list of numbers or texts with a separator.
+  ['textLength', 's', (g, s) => s.length],
+  ['join', 'ls', (g, l, sep) => {
+    if (!l.every((v) => typeof v === 'number' || typeof v === 'string')) {
+      throw new MgError({ en: '"join" needs a list of numbers or texts', ur: '"join" ko numbers ya texts ki list chahiye' });
+    }
+    return l.map(String).join(sep);
+  }],
+  // Numbers: rounding, square root and the sine and cosine (in radians).
+  ['floor', 'n', (g, v) => Math.floor(v)],
+  ['ceil', 'n', (g, v) => Math.ceil(v)],
+  ['round', 'n', (g, v) => Math.round(v)],
+  ['sqrt', 'n', (g, v) => {
+    if (v < 0) throw new MgError({ en: `"sqrt" needs a number of 0 or more, but got ${v}`, ur: `"sqrt" ko 0 ya usse zyada ka number chahiye, lekin ${v} mila` });
+    return Math.sqrt(v);
+  }],
+  ['sin', 'n', (g, v) => Math.sin(v)],
+  ['cos', 'n', (g, v) => Math.cos(v)],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

@@ -103,7 +103,8 @@ export function parse(tokens) {
     const more = at({
       t: 'While',
       cond: at({ t: 'Bin', op: '<', left: name(indexName), right: at({ t: 'Call', name: '_loopSize', args: [name(listName)] }) }),
-      body: [pick, ...body, bump],
+      body: [pick, ...body],
+      step: [bump],
     });
     return at({
       t: 'Block',
@@ -174,8 +175,15 @@ export function parse(tokens) {
         case 'while': {
           next();
           const cond = parseExpr(0);
-          return node(t, { t: 'While', cond, body: parseBlock() });
+          return node(t, { t: 'While', cond, body: parseBlock(), step: [] });
         }
+        // break leaves the nearest loop. continue skips the rest of the loop body and goes on to the next round.
+        case 'break':
+          next();
+          return node(t, { t: 'Break' });
+        case 'continue':
+          next();
+          return node(t, { t: 'Continue' });
         case 'return': {
           next();
           const sameLine = cur().line === t.line;

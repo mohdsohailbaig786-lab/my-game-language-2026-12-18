@@ -36,6 +36,14 @@
 - `exports/portal/` mein teen portal zips (har ek mein sirf `index.html`), aur har game ke store text ke draft (Hinglish aur English, title, chhota tafseel, controls). Drafts sirf draft hain, kahin post nahi hue
 - `docs/PORTALS.md`: har site ki tayyari, sizes, aur upload se pehle ka checklist (itch.io aur CrazyGames ke docs padhe gaye, Newgrounds, Poki aur GameJolt unverified)
 - Tests ab 377 hain (`npm test`)
+- Loop control: `break` aur `continue` (English `break`/`continue`, Roman Urdu `bahar`/`aage`), `while` aur `for` dono mein, VM aur JS backend par barabar. Loop ke bahar ya function ke andar jo loop ke bahar ho, to error
+- Naye helpers: `popLast`, `removeAt`, `contains`, `sort`, `shuffle` (lists), `textLength`, `join` (text), `floor`, `ceil`, `round`, `sqrt`, `sin`, `cos` (math). Dono dialects aur JS backend par test hue hain
+- Naya example: tile-pick (English `examples/tile-pick.mg` aur Roman Urdu `examples/ur/tile-pick.mgur`), JS backend ke frame-by-frame test mein shamil
+- `bin/bench.js`: is machine par compile, check, loop aur frame rate ke numbers. Ye numbers ek hi machine ke hain, har run par thoda farq aata hai
+- Exports (`exports/`) aur portal zips taaza kiye gaye, kyunke compiled runtime badal gaya
+- Tile-pick ka export (`exports/tile-pick.html`), portal zip aur store text draft bhi hain
+- Tests ab 408 hain (`npm test`)
+- Naye built-in naam (`sort`, `join`, `floor` waghera) reserved hain. Purane programs jo inhi naamon ke variable rakhte hain, unhe naam badalna hoga
 
 ## Abhi nahi hua (ya sirf kuch hissa)
 
@@ -49,5 +57,5 @@
 ## Agla kaam
 
 1. Asli browser mein playground aur `exports/` ki files ka test (game chalna, touch pad, mute, pause, awaaz)
-2. Frame rate ka measurement aur bade games ke liye budget ka hisaab
+2. Phone aur browser par frame rate (abhi `bin/bench.js` sirf is machine ke numbers deta hai) aur bade games ke liye budget ka hisaab
 3. Portal upload: sirf aap ki haan ke baad, site ke current rules padh kar, aur account aap ka

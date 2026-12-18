@@ -7,14 +7,14 @@ export const DIALECTS = {
     let: 'let', fn: 'fn', if: 'if', else: 'else', while: 'while', return: 'return',
     true: 'true', false: 'false', and: 'and', or: 'or', not: 'not',
     when: 'when', every: 'every', start: 'start', frame: 'frame', key: 'key', touch: 'touch',
-    for: 'for', in: 'in',
+    for: 'for', in: 'in', break: 'break', continue: 'continue',
     scene: 'scene', enter: 'enter', switch: 'switch',
   },
   ur: {
     rakho: 'let', kaam: 'fn', agar: 'if', warna: 'else', jabtak: 'while', wapas: 'return',
     sach: 'true', jhoot: 'false', aur: 'and', ya: 'or', nahi: 'not',
     jab: 'when', har: 'every', shuru: 'start', frame: 'frame', key: 'key', touch: 'touch',
-    dohrao: 'for', mein: 'in',
+    dohrao: 'for', mein: 'in', bahar: 'break', aage: 'continue',
     manzar: 'scene', dakhil: 'enter', badlo: 'switch',
   },
 };
