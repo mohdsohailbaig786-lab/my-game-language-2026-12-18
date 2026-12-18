@@ -199,6 +199,9 @@ const DEFS = [
     }
     return l.reduce((a, b) => a + b, 0);
   }],
+  ['reverse', 'l', (g, l) => {
+    l.reverse();
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

@@ -67,3 +67,7 @@ test('sum adds up a list of numbers, and refuses a list with a text in it', () =
   assert.deepEqual(printedBoth(`${L('xs', ['2', '5'])}\nprint(sum(xs))\nprint(sum(newList()))\n`), ['7', '0']);
   assert.ok(errorOf(`${L('ws', ['"a"'])}\nprint(sum(ws))\n`).includes('"sum" needs a list of numbers'));
 });
+
+test('reverse turns a list round, in place', () => {
+  assert.deepEqual(printedBoth(`${L('xs', ['1', '2', '3'])}\nreverse(xs)\nprint(at(xs, 0))\nprint(size(xs))\n`), ['3', '3']);
+});
