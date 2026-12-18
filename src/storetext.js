@@ -67,6 +67,19 @@ export const GAMES = [
       hi: 'Arrow keys se left aur right chalein. Space ya Up se koodein. Phone par game ke neeche ke buttons use karein. Enter se shuru karein.',
     },
   },
+  {
+    slug: 'brick-breaker',
+    file: 'brick-breaker.mg',
+    title: 'Brick Breaker',
+    short: {
+      en: 'Bounce the ball off the paddle and break every brick in three levels. You have 3 lives.',
+      hi: 'Paddle se gend uchhal kar sabhi eenten todein, teen levels mein. Aapke paas 3 lives hain.',
+    },
+    controls: {
+      en: 'Left and Right arrow keys or drag move the paddle. Space or a tap launches the ball. Enter starts.',
+      hi: 'Left aur Right arrow keys ya drag se paddle chalayein. Space ya tap se gend chalayein. Enter se shuru karein.',
+    },
+  },
 ];
 
 // The plain text file that goes next to each zip. It repeats the draft in both languages.

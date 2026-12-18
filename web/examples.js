@@ -18,4 +18,6 @@ export const EXAMPLES = [
   { label: 'Tile Pick (Roman Urdu)', file: 'ur/tile-pick.mgur', dialect: 'ur' },
   { label: 'Sky Hop (English)', file: 'sky-hop.mg', dialect: 'en' },
   { label: 'Sky Hop (Roman Urdu)', file: 'ur/sky-hop.mgur', dialect: 'ur' },
+  { label: 'Brick Breaker (English)', file: 'brick-breaker.mg', dialect: 'en' },
+  { label: 'Brick Breaker (Roman Urdu)', file: 'ur/brick-breaker.mgur', dialect: 'ur' },
 ];

@@ -1,0 +1,15 @@
+Brick Breaker
+
+Short description (English)
+Bounce the ball off the paddle and break every brick in three levels. You have 3 lives.
+
+Short description (Hinglish)
+Paddle se gend uchhal kar sabhi eenten todein, teen levels mein. Aapke paas 3 lives hain.
+
+Controls (English)
+Left and Right arrow keys or drag move the paddle. Space or a tap launches the ball. Enter starts.
+
+Controls (Hinglish)
+Left aur Right arrow keys ya drag se paddle chalayein. Space ya tap se gend chalayein. Enter se shuru karein.
+
+Draft only. Nothing is uploaded. Check the site's current rules before you submit.

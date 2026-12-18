@@ -1,0 +1,276 @@
+// Brick Breaker: gend deewaron, paddle aur eenton se bounce karti hai. Sab eenten todein to level khatam.
+// Left aur Right arrow keys se paddle chalta hai, aur screen par drag karne se bhi (ya touch karke rakhne se).
+// Space ya ek tap se gend chalti hai. Gend paddle ke kis hisse ko lagti hai, us se ud-ne ka rukh tay hota hai.
+// Gend paddle ke neeche gir jaye to ek zindagi jaati hai. 3 zindagiyan khatam hon to khel khatam.
+// Level 1 mein 4 qatarein eent ki hain, level 2 mein 5 aur level 3 mein 6. Har level par gend tez hoti hai.
+// Enter dabayein ya touch karein to shuru ho, aur khel khatam hone ke baad phir se.
+
+rakho level = 1
+rakho lives = 3
+rakho score = 0
+rakho speed = 2.8
+rakho bricks = newList()
+rakho paddle = { x: 130, y: 372, w: 60, h: 8 }
+rakho ball = { x: 160, y: 367, vx: 0, vy: 0, px: 160, py: 367, moving: jhoot }
+
+// Eent ki qatar ka rang. Qatar 0 sab se upar wali hai.
+kaam colorOf(r) {
+  agar r == 0 {
+    wapas "#f87171"
+  }
+  agar r == 1 {
+    wapas "#fb923c"
+  }
+  agar r == 2 {
+    wapas "#facc15"
+  }
+  agar r == 3 {
+    wapas "#4ade80"
+  }
+  agar r == 4 {
+    wapas "#38bdf8"
+  }
+  wapas "#a78bfa"
+}
+
+// Ek eent jorta hai. Us ka upar wala bayan kona x, y par hai. Har eent 36 chaudi aur 12 unchi hai.
+kaam addBrick(x, y, color) {
+  push(bricks, { x: x, y: y, w: 36, h: 12, alive: sach, color: color })
+}
+
+// Gend ko paddle par rakhta hai, launch hone ke liye tayyar.
+kaam ride() {
+  ball.moving = jhoot
+  ball.vx = 0
+  ball.vy = 0
+  ball.x = paddle.x + paddle.w / 2
+  ball.y = paddle.y - 5
+  ball.px = ball.x
+  ball.py = ball.y
+}
+
+// Level n lagata hai: 3 + n qatarein, har qatar mein 8 eenten, aur har level par gend ki raftar barhti hai.
+kaam loadLevel(n) {
+  bricks = newList()
+  speed = 2.4 + 0.4 * n
+  dohrao r mein range(0, 3 + n) {
+    dohrao c mein range(0, 8) {
+      addBrick(10 + c * 38, 60 + r * 16, colorOf(r))
+    }
+  }
+  ride()
+}
+
+// Naya khel: level 1, 3 zindagiyan, score zero.
+kaam newGame() {
+  level = 1
+  score = 0
+  lives = 3
+  paddle.x = 130
+  loadLevel(1)
+  timerSet("banner", 90)
+}
+
+// Gend ki raftar aur rukh tay karta hai. offset -1 (bahut baen) se 1 (bahut daen) tak hai, 0 seedha upar.
+// Paddle ke kinaare par lagne wali gend, beech wali se zyada tircha ud-ti hai.
+kaam setAngle(offset) {
+  rakho vx = offset * 0.8 * speed
+  ball.vx = vx
+  ball.vy = 0 - sqrt(speed * speed - vx * vx)
+}
+
+// Dabaya hua pointer ho to paddle us ke peechhe chalta hai. Warna Left aur Right se chalta hai.
+kaam movePaddle() {
+  agar pointerDown() {
+    paddle.x = pointerX() - paddle.w / 2
+  } warna {
+    agar keyDown("ArrowLeft") {
+      paddle.x = paddle.x - 5
+    }
+    agar keyDown("ArrowRight") {
+      paddle.x = paddle.x + 5
+    }
+  }
+  paddle.x = clamp(paddle.x, 0, 320 - paddle.w)
+}
+
+// Space ya tap se gend upar chalti hai, agar abhi tak paddle par rakhi hai.
+kaam launch() {
+  agar ball.moving == jhoot {
+    ball.moving = sach
+    setAngle(0.3)
+    sound("jump")
+  }
+}
+
+// Gend ka ek qadam: chalna, deewaron, paddle aur ek eent se bounce, aur paddle ke neeche jaane par ek zindagi.
+kaam stepBall() {
+  ball.px = ball.x
+  ball.py = ball.y
+  ball.x = ball.x + ball.vx
+  ball.y = ball.y + ball.vy
+  agar ball.x < 3 {
+    ball.x = 3
+    ball.vx = abs(ball.vx)
+  }
+  agar ball.x > 317 {
+    ball.x = 317
+    ball.vx = 0 - abs(ball.vx)
+  }
+  agar ball.y < 3 {
+    ball.y = 3
+    ball.vy = abs(ball.vy)
+  }
+  // Sirf neeche aati gend paddle se bounce kar sakti hai.
+  agar ball.vy > 0 aur hit(ball.x - 3, ball.y - 3, 6, 6, paddle.x, paddle.y, paddle.w, paddle.h) {
+    ball.y = paddle.y - 3
+    rakho offset = clamp((ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2), -1, 1)
+    setAngle(offset)
+    sound("click")
+  }
+  // Is qadam mein sirf pehli eent toot-ti hai jise gend chhoti hai.
+  dohrao b mein bricks {
+    agar b.alive aur hit(ball.x - 3, ball.y - 3, 6, 6, b.x, b.y, b.w, b.h) {
+      b.alive = jhoot
+      score = score + 10
+      sound("coin")
+      burst(b.x + 18, b.y + 6, b.color, 10, 20)
+      // Upar ya neeche se aayi to upar ya neeche ud-ti hai. Warna kinaare se aayi hai.
+      agar ball.py + 3 <= b.y ya ball.py - 3 >= b.y + b.h {
+        ball.vy = 0 - ball.vy
+      } warna {
+        ball.vx = 0 - ball.vx
+      }
+      bahar
+    }
+  }
+  agar ball.y > 400 {
+    lives = lives - 1
+    sound("hit")
+    shake(4)
+    ride()
+  }
+}
+
+// Kitni eenten abhi khadi hain.
+kaam bricksLeft() {
+  rakho n = 0
+  dohrao b mein bricks {
+    agar b.alive {
+      n = n + 1
+    }
+  }
+  wapas n
+}
+
+kaam draw() {
+  clear("#0f172a")
+  dohrao b mein bricks {
+    agar b.alive {
+      rect(b.x, b.y, b.w, b.h, b.color)
+    }
+  }
+  rect(paddle.x, paddle.y, paddle.w, paddle.h, "#e2e8f0")
+  circle(ball.x, ball.y, 3, "#fde047")
+  text("Level " + level + " / 3   Zindagiyan " + lives, 8, 20, "white")
+  text("Score " + score + "   Best " + bestScore(), 8, 40, "white")
+  text("Eenten baaki " + bricksLeft(), 8, 390, "#94a3b8")
+  agar timerLeft("banner") > 0 {
+    text("Level " + level, 120, 200, "white")
+  }
+}
+
+manzar title {
+  dakhil {
+  }
+  har frame {
+    clear("#0f172a")
+    text("Brick Breaker", 80, 150, "white")
+    text("Left/Right ya drag: paddle", 30, 190, "white")
+    text("Space ya tap: gend chalayein", 30, 212, "white")
+    text("3 level mein sab eenten todein", 25, 234, "white")
+    text("Enter ya touch se shuru karein", 35, 268, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar play {
+  dakhil {
+    newGame()
+  }
+  har frame {
+    movePaddle()
+    agar ball.moving {
+      stepBall()
+    } warna {
+      ride()
+    }
+    draw()
+    agar lives <= 0 {
+      badlo over
+    } warna {
+      agar bricksLeft() == 0 {
+        agar level == 3 {
+          badlo win
+        } warna {
+          level = level + 1
+          loadLevel(level)
+          timerSet("banner", 90)
+        }
+      }
+    }
+  }
+  jab key "Space" {
+    launch()
+  }
+  jab touch {
+    launch()
+  }
+}
+
+manzar win {
+  dakhil {
+    saveBest(score)
+    sound("win")
+  }
+  har frame {
+    clear("#0f172a")
+    text("Teeno levels khatam", 80, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch se phir khelein", 30, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar over {
+  dakhil {
+    saveBest(score)
+    reportGameOver(score)
+    sound("over")
+    shake(6)
+  }
+  har frame {
+    clear("#0f172a")
+    text("Khel khatam", 100, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch se phir khelein", 30, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}

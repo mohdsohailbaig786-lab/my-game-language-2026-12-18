@@ -38,6 +38,8 @@ every frame {
 - `examples/ur/tile-pick.mgur`: wahi tile-pick, Roman Urdu mein.
 - `examples/sky-hop.mg`: platformer, gravity, jump, coins, 3 levels, title aur win screen. Left/Right se chalna, Space ya touch se jump.
 - `examples/ur/sky-hop.mgur`: wahi Sky Hop, Roman Urdu mein.
+- `examples/brick-breaker.mg`: brick breaker. Gend paddle, deewaron aur eenton se uchhalti hai, teen level, teen zindagiyan. Paddle ke kinaare par lagne wali gend tircha udti hai. Scenes, records, sounds, particles aur saved best score ka istemal hai.
+- `examples/ur/brick-breaker.mgur`: wahi Brick Breaker, Roman Urdu mein.
 
 ## Kaise chalayein
 

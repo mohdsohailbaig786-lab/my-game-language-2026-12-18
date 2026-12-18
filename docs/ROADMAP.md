@@ -51,6 +51,13 @@
 - Playground mein galti ab line, column, source line aur caret ke saath dikhti hai, aur dropdown mein saare examples hain
 - Ye sab sirf Node mein test hua hai. Asli browser ya phone par Sky Hop ka jump, touch ya frame rate abhi nahi dekha gaya
 
+## Pass 10
+- Naya example Brick Breaker (English `examples/brick-breaker.mg` aur Roman Urdu `examples/ur/brick-breaker.mgur`): paddle, teen level, teen zindagiyan, saved best score. Dono dialects ke headless tests hain, aur JS backend ka frame-by-frame test bhi hai
+- Export (`exports/brick-breaker.html`), portal zip aur Hinglish aur English store text draft bhi hain. Portal par kuch upload nahi hua
+- Playground dropdown mein Brick Breaker dono languages mein hai
+- Tests ab 462 hain (`npm test`)
+- Ye sab sirf Node mein test hua hai. Asli browser ya phone par Brick Breaker ka paddle, touch, sound ya frame rate abhi nahi dekha gaya
+
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka
