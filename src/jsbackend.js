@@ -139,13 +139,6 @@ export function compileToJs(src, { dialect = 'en' } = {}) {
   return generate(ast, res, dialect);
 }
 
-// Makes the generated source into a backend object: { p, globals, sceneName(), runMain(), event() }.
-// deps = { O, getField, setField, MgError } from ops.js and errors.js. host = the Game.
-export function loadJs(source, deps, host) {
-  const build = new Function(`${source}\nreturn build;`)();
-  return build(deps, host);
-}
-
 function generate(prog, res, dialect) {
   // Positions are kept in one table; each instruction that can fail refers to its entry.
   const posList = [];

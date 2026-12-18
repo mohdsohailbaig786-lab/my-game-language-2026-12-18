@@ -10,7 +10,8 @@ import { test, assert } from './harness.js';
 import { dialectFor, compileSource, createGame } from '../src/mirza.js';
 import { VM } from '../src/vm.js';
 import { Game } from '../src/game.js';
-import { compileToJs, loadJs } from '../src/jsbackend.js';
+import { compileToJs } from '../src/jsbackend.js';
+import { loadJs } from '../src/jsload.js';
 import { O, getField, setField } from '../src/ops.js';
 import { MgError } from '../src/errors.js';
 
