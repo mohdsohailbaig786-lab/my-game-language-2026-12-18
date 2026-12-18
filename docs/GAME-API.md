@@ -48,9 +48,29 @@ Screens ke liye `scene` use karein, jo LANGUAGE.md mein Scenes mein likha hai. S
 
 ## Sound, save, shake
 
-- `beep(frequency, milliseconds)`: sound. Browser mein na ho to kuch nahi hota.
+- `beep(frequency, milliseconds)`: ek sada sur. Browser mein na ho to kuch nahi hota.
+- `sound(naam)`: ek tayyar sound effect. Naam ye hain: `"coin"`, `"jump"`, `"shoot"`, `"hit"`, `"explode"`, `"win"`, `"over"`, `"click"`. Galat naam par friendly error aata hai, chahe sound chale ya na chale. Sound ke sur aapas mein ek ke baad ek chalte hain, aur beech ka khamosh waqfa bhi rakha jaata hai.
 - `saveBest(n)`: best score save karta hai, sirf agar naya zyada ho. `bestScore()`: save hua best score.
 - `shake(amount)`: screen hilti hai (zyada se zyada 12). Reduced motion settings mein kuch nahi hota.
+
+## Sprites aur tiles
+
+Sprite ek chhoti si tasveer hoti hai jo program ke andar text ki lines se banti hai. Image file ki zaroorat nahi.
+
+- `sprite(grid, colors)`: sprite banata hai aur uska number deta hai (pehla 0, phir 1, aur aage). `grid` text hai jisme har line ek row hai, lines ke beech `\n` likhein. Har akshar ek rang hai, jo `colors` record mein us naam se likha ho. Dot `.` ka matlab khali jagah hai, wahan kuch nahi banta. `colors` ka field ka naam ek hi akshar ho sakta hai.
+- `drawSprite(s, x, y, scale)`: sprite ko `x` aur `y` par banata hai. `scale` se har akshar ka size badhta hai (kam se kam 1).
+- `spriteWidth(s)`, `spriteHeight(s)`: sprite ke akshar kitne column aur row mein hain.
+- `tileAt(s, col, row)`: us khane ka rang text mein deta hai, jaise `"red"`. Dot ya grid ke bahar ho to khali text `""`. Tile map ya takra-ne ki jaanch ke liye kaam aata hai.
+
+```
+let ship = sprite("..a..\n.aaa.\naaaaa", { a: "#38bdf8" })
+drawSprite(ship, 100, 300, 3)
+```
+
+- Sprite ek baar upar banayein, `every frame` ke andar nahi. Ek game mein 500 se zyada sprite nahi ban sakte, aur ek sprite mein 64 se zyada akshar ya row nahi ho sakti.
+- Rows ki lambai ek jaisi honi chahiye. Agar nahi, to friendly error mein row ka number aata hai.
+- `colors` record mein har akshar ka rang text mein hona chahiye, jaise `"red"`.
+- Browser mein na ho canvas, to `drawSprite` kuch nahi banata, lekin galti ki jaanch phir bhi hoti hai.
 
 ## Randomness aur replay
 

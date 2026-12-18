@@ -4,6 +4,8 @@
 
 import { MgError } from './errors.js';
 import { show, isRecord } from './ops.js';
+import { buildSprite, MAX_SPRITES } from './sprites.js';
+import { SOUNDS, soundNames, playTones } from './sounds.js';
 
 export const WIDTH = 320;
 export const HEIGHT = 400;
@@ -70,6 +72,15 @@ const DEFS = [
     return a + Math.floor(g.random() * (b - a + 1));
   }],
   ['beep', 'nn', (g, freq, ms) => g.beep(freq, ms)],
+  ['sound', 's', (g, name) => g.sound(name)],
+  ['sprite', 'sa', (g, grid, palette) => g.addSprite(grid, palette)],
+  ['drawSprite', 'nnnn', (g, n, x, y, scale) => g.drawSprite(n, x, y, scale)],
+  ['spriteWidth', 'n', (g, n) => g.spriteOf(n, 'spriteWidth').width],
+  ['spriteHeight', 'n', (g, n) => g.spriteOf(n, 'spriteHeight').height],
+  ['tileAt', 'nnn', (g, n, col, row) => {
+    const color = g.spriteOf(n, 'tileAt').cells[row]?.[col];
+    return typeof color === 'string' ? color : '';
+  }],
   ['bestScore', '', (g) => g.best()],
   ['saveBest', 'n', (g, n) => g.saveBest(n)],
   ['ease', 'nnn', (g, a, b, t) => a + (b - a) * (1 - (1 - Math.min(1, Math.max(0, t))) ** 3)],
@@ -149,7 +160,36 @@ export class Game {
     this.shakeAmount = 0;
     this.recording = null;
     this.timers = new Map(); // name -> frame number when the timer ends
+    this.sprites = []; // sprites made by sprite(), numbered from 0
     this.vm = null;
+  }
+
+  addSprite(grid, palette) {
+    const sp = buildSprite(grid, palette);
+    if (this.sprites.length >= MAX_SPRITES) {
+      throw new MgError(`A game can make at most ${MAX_SPRITES} sprites. Make each sprite once at the top, not inside every frame`);
+    }
+    this.sprites.push(sp);
+    return this.sprites.length - 1;
+  }
+
+  spriteOf(n, name) {
+    if (!Number.isInteger(n) || n < 0 || n >= this.sprites.length) {
+      throw new MgError(`"${name}" needs a sprite made with sprite(), but there is no sprite number ${n}`);
+    }
+    return this.sprites[n];
+  }
+
+  drawSprite(n, x, y, scale) {
+    const sp = this.spriteOf(n, 'drawSprite');
+    if (scale < 1) throw new MgError('"drawSprite" needs a scale of 1 or more');
+    if (!this.ctx) return;
+    const o = this.offset();
+    sp.cells.forEach((row, r) => row.forEach((color, c) => {
+      if (color === null) return;
+      this.ctx.fillStyle = color;
+      this.ctx.fillRect(x + o + c * scale, y + o + r * scale, scale, scale);
+    }));
   }
 
   attach(vm) {
@@ -246,6 +286,21 @@ export class Game {
       osc.stop(this.audio.currentTime + ms / 1000);
     } catch {
       // ignored on purpose
+    }
+  }
+
+  // A named sound effect (see sounds.js). The name is checked even with no sound support.
+  sound(name) {
+    if (!Object.prototype.hasOwnProperty.call(SOUNDS, name)) {
+      throw new MgError(`There is no sound named "${name}". Try one of: ${soundNames().join(', ')}`);
+    }
+    try {
+      const Ctor = this.audioCtor || (typeof AudioContext !== 'undefined' ? AudioContext : null);
+      if (!Ctor) return;
+      this.audio = this.audio || new Ctor();
+      playTones(this.audio, SOUNDS[name]);
+    } catch {
+      // Sound is optional: if the browser refuses, the game stays quiet and keeps running.
     }
   }
 
