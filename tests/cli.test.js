@@ -1,5 +1,7 @@
 // The command-line tools: friendly messages instead of stack traces, and clear exit codes.
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, assert } from './harness.js';
@@ -51,4 +53,21 @@ test('run: --press must look like NAME@FRAME', () => {
   assert.equal(run('run.js', ['examples/coins.mg', '--press']).status, 2);
   assert.equal(run('run.js', ['examples/coins.mg', '--press', 'ArrowLeft@x', '--frames', '1']).status, 2);
   assert.equal(run('run.js', ['examples/coins.mg', '--press', 'ArrowLeft@3', '--frames', '5']).status, 0);
+});
+
+test('check: a file that is not .mg or .mgur gets a warning, and a .mg file does not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mirza-cli-'));
+  const txt = join(dir, 'game.txt');
+  writeFileSync(txt, 'print("hi")\n');
+  const odd = run('check.js', [txt]);
+  assert.equal(odd.status, 0, odd.out);
+  assert.ok(odd.out.includes('Nishan: file ka akhri hissa ".mg" (English) ya ".mgur" (Roman Urdu) hona chahiye'), odd.out);
+  assert.ok(odd.out.includes('Theek hai. 1 nishan.'), odd.out);
+  const mg = join(dir, 'game.mg');
+  writeFileSync(mg, 'print("hi")\n');
+  const good = run('check.js', [mg]);
+  assert.equal(good.status, 0, good.out);
+  assert.ok(!good.out.includes('Nishan:'), good.out);
+  assert.ok(good.out.includes('Theek hai. 0 nishan.'), good.out);
+  rmSync(dir, { recursive: true, force: true });
 });
