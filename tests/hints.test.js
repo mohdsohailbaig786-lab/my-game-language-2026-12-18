@@ -167,3 +167,8 @@ test('hint: "forEach" is not Mirza, the hint shows the for loop (English and Rom
   assert.equal(check('let xs = newList()\npush(xs, 1)\nlet t = 0\nfor x in xs {\n  t = t + x\n}\n', { dialect: 'en' }).ok, true);
   assert.equal(check('rakho xs = newList()\npush(xs, 1)\nrakho t = 0\ndohrao x mein xs {\n  t = t + x\n}\n', { dialect: 'ur' }).ok, true);
 });
+
+test('hint: "map" is not Mirza, the hint says to use a for loop and push (English and Roman Urdu)', () => {
+  assert.ok(errorFor('let a = map(1, 2)\n').endsWith('Mirza has no "map". To make a new list from another list, use a for loop and push (line 1, column 9)'));
+  assert.ok(errorFor('rakho a = map(1, 2)\n', 'ur').endsWith('Mirza mein "map" nahi hota. Nayi list banane ke liye dohrao aur push use karein (line 1, column 11)'));
+});
