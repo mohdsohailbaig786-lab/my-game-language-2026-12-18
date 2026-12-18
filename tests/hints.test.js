@@ -2,6 +2,7 @@
 // Each hint says the Mirza word to use, in English (.mg) and Roman Urdu (.mgur), with the line and column.
 import { test, assert } from './harness.js';
 import { check } from '../src/mirza.js';
+import { lex } from '../src/lexer.js';
 
 function errorFor(src, dialect = 'en') {
   const res = check(src, { dialect });
@@ -65,4 +66,18 @@ test('hint: slash-star comments are explained as // lines', () => {
   const ur = errorFor('rakho x = 1 /* note */\n', 'ur');
   assert.ok(ur.includes('Mirza mein /* */ comment nahi hote. Har comment line ke shuru mein // lagayein'), ur);
   assert.ok(ur.includes('(line 1, column 13)'), ur);
+});
+
+test('hint: unknown text escapes such as \q are refused, and the allowed ones are listed', () => {
+  const en = errorFor('print("a\\q")\n');
+  assert.ok(en.includes('"\\q" is not a text escape. Use \\n (new line), \\t (tab), \\" (quote) or \\\\ (backslash)'), en);
+  assert.ok(en.includes('(line 1, column 9)'), en);
+  const ur = errorFor('likho("a\\q")\n', 'ur');
+  assert.ok(ur.includes('"\\q" Mirza mein text escape nahi hai.'), ur);
+  assert.ok(ur.includes('(line 1, column 9)'), ur);
+});
+
+test('text escapes \\n, \\t, \\" and \\\\ still give the right text', () => {
+  const [tok] = lex('"a\\"b\\\\c\\n\\t"\n').filter((t) => t.type === 'str');
+  assert.equal(tok.value, 'a"b\\c\n\t');
 });

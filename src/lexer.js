@@ -5,6 +5,7 @@ import { MgError } from './errors.js';
 
 const TWO_CHAR = ['==', '!=', '<=', '>='];
 const ONE_CHAR = '(){},=<>+-*/%.:';
+const ESCAPES = { n: '\n', t: '\t', '"': '"', '\\': '\\' };
 
 const isDigit = (c) => c !== undefined && c >= '0' && c <= '9';
 const isAlpha = (c) => c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_');
@@ -76,7 +77,13 @@ export function lex(src, dialect = 'en') {
         if (c === '"') break;
         if (c === '\\') {
           const e = src[j + 1];
-          out += e === 'n' ? '\n' : e === 't' ? '\t' : e;
+          if (e === undefined || e === '\n') {
+            throw new MgError({ en: 'This text is not closed. Add a " at its end', ur: 'Ye text band nahi hua. Iske aakhir mein " lagayein' }, { line, col });
+          }
+          if (!has(ESCAPES, e)) {
+            throw new MgError({ en: `"\\${e}" is not a text escape. Use \\n (new line), \\t (tab), \\" (quote) or \\\\ (backslash)`, ur: `"\\${e}" Mirza mein text escape nahi hai. \\n (nayi line), \\t (tab), \\" (quote) ya \\\\ (backslash) likhein` }, { line, col: j - lineStart + 1 });
+          }
+          out += ESCAPES[e];
           j += 2;
           continue;
         }
