@@ -43,3 +43,12 @@ test('run: --seed must be a whole number (negative is fine)', () => {
   assert.ok(bad.out.includes('Galti: --seed ke baad poora number likhein (aap ne "abc" likha)'), bad.out);
   assert.equal(run('run.js', ['examples/coins.mg', '--seed', '-3', '--frames', '1']).status, 0);
 });
+
+test('run: --press must look like NAME@FRAME', () => {
+  const noFrame = run('run.js', ['examples/coins.mg', '--press', 'ArrowLeft']);
+  assert.equal(noFrame.status, 2);
+  assert.ok(noFrame.out.includes('Galti: --press ke baad NAAM@FRAME likhein, jaise ArrowLeft@30 (aap ne "ArrowLeft" likha)'), noFrame.out);
+  assert.equal(run('run.js', ['examples/coins.mg', '--press']).status, 2);
+  assert.equal(run('run.js', ['examples/coins.mg', '--press', 'ArrowLeft@x', '--frames', '1']).status, 2);
+  assert.equal(run('run.js', ['examples/coins.mg', '--press', 'ArrowLeft@3', '--frames', '5']).status, 0);
+});

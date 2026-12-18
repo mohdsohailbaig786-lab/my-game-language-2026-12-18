@@ -32,8 +32,13 @@ const seed = whole('seed', opt('seed', '1'));
 const presses = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--press') {
-    const [name, at] = args[i + 1].split('@');
-    presses.push({ name, at: Number(at) });
+    const spec = args[i + 1] ?? '';
+    const m = /^([^@]+)@(\d+)$/.exec(spec);
+    if (!m) {
+      console.error(`Galti: --press ke baad NAAM@FRAME likhein, jaise ArrowLeft@30 (aap ne "${spec}" likha)`);
+      process.exit(2);
+    }
+    presses.push({ name: m[1], at: Number(m[2]) });
   }
 }
 
