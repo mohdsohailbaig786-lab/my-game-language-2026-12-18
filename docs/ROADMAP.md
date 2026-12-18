@@ -25,19 +25,20 @@
 - Sprite animation: `animSprite` (2 se 16 frames, khali line se alag), `drawFrame`, `animFrame(s, every)`, `spriteFrames`, dono dialects mein
 - Roman Urdu ke error messages (`.mgur` mein): error, "Did you mean" aur warnings Roman Urdu mein, line aur column wahi; `.mg` mein English. Jis message mein Roman Urdu na ho, wo English mein hi aata hai
 - Playground par touch pad (left, right, up, down, jump ya fire, enter), pause button, aur sound mute jo device par yaad rehta hai. Keyboard aur touch dono ek hi raste se jaate hain. `web/controls.js` mein, Node mein test hota hai (14 tests)
+- JavaScript backend: `src/jsbackend.js` Mirza program ko JavaScript mein badalta hai, aur `src/jsload.js` use chalata hai. Dono dialects, records, scenes, lists, sprites, sounds, particles aur timers ke saath. Har example (`examples/` aur `examples/ur/`) par differential test: VM aur JS ek hi seed aur ek hi scripted keys par, har frame par globals, scene, draw aur sound calls, aur error ki line aur column barabar
+- `bin/export.js`: ek hi self-contained HTML file (inline JS, canvas, touch pad, pause, mute, koi CDN ya bahar ka request nahi). `exports/` mein coin-hop, space-shooter aur maze-runner ki files hain, aur `docs/EXPORT.md` mein tareeqa likha hai. Har export page Node DOM stub par 300 frame chalti hai bina error ke, aur test karta hai ke committed files taaza build se milti hain
+- Tests ab 321 hain (`npm test`)
 - Maze runner example (English `examples/maze.mg` aur Roman Urdu `examples/ur/maze.mgur`): teen maze, har maze mein gems jama karke exit tak jana, ghosts jo corridor mein chalte hain, teen zindagiyan, safe time, game over, jeet wali screen, saved best score. Tests: gem ka score, deewar, ghost se zindagi jaana, safe time, game over aur restart, maze badalna, teeno maze ka jeet (score 340), touch se shuru, record aur replay, aur dono dialects ka ek hi state par khatam hona. Har maze ka raasta ek BFS solver se test hota hai (asli game ke map par)
 
 ## Abhi nahi hua (ya sirf kuch hissa)
 
-- JavaScript mein compile karne wala backend aur uske differential tests. Shuru nahi hua: is daur mein poora nahi ho saka, is liye chhod diya gaya
-- `bin/export.js` (ek hi HTML file har example ke liye). Shuru nahi hua, kyun ke yeh compile backend ke saath jaata hai
-- Asli browser, phone aur frame rate par test. Playground page sirf Node mein parse aur DOM stubs se test hua hai, kisi asli browser mein nahi khula
+- Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli
+- CrazyGames ya doosre portals par upload: unke apne checks aur developer account chahiye, jo abhi nahi hue
 - Sound ko asli speaker par sunna. Sirf oscillator ke calls test hote hain, awaaz kabhi suni nahi gayi
 - Maze example ke ghosts ka asli khel mein balance (kitna mushkil hai) ka faisla abhi nahi hua, sirf test chalta hai
 
 ## Agla kaam
 
-1. Asli browser mein playground ka test (game chalna, touch pad, mute, pause, awaaz)
-2. JavaScript compile backend, phir uske differential tests (ek hi program dono raste se same nateeja de)
-3. `bin/export.js`: har example ki ek HTML file, compile backend ke baad
-4. Frame rate ka measurement aur bade games ke liye budget ka hisaab
+1. Asli browser mein playground aur `exports/` ki files ka test (game chalna, touch pad, mute, pause, awaaz)
+2. Frame rate ka measurement aur bade games ke liye budget ka hisaab
+3. Portal upload ke liye alag checks, developer account ke saath

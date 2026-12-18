@@ -41,6 +41,7 @@ Node 18 ya us se naya chahiye.
 
 1. Repo download karein ya clone karein.
 2. Test chalayein: `npm test`
+   (Game ko ek hi HTML file mein banane ke liye `docs/EXPORT.md` dekhein. Teen tayyar files `exports/` mein hain.)
 3. Kisi file ko check karein (bina chalaye): `node bin/check.js examples/snake.mg`
 4. Bina window ke chalayein (30 seconds ke 1800 frames, print saath dikhaye): `node bin/run.js examples/catch.mg --frames 1800`
 5. Browser mein playground: `npm start`, phir browser mein `http://localhost:8000/web/` kholen. Phone par neeche touch pad hai (left, right, up, down, jump ya fire, enter). Pause button se khel roka ja sakta hai, aur sound mute button se band hota hai. Mute ki setting device par yaad rehti hai.
@@ -53,11 +54,14 @@ Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath
 
 Naya: particles (`burst`, `particleCount`), jo scene ke andar chhote dhabbe banate hain aur seeded random se replay ke saath match karte hain. Playground par touch pad, pause button, aur mute ki setting jo yaad rehti hai. Maze runner example bhi hai, dono dialects mein.
 
-Abhi nahi hai: JavaScript mein compile karne wala backend aur ek hi HTML file wala export (shuru nahi hua), asli browser, phone aur sound par test (playground sirf Node mein parse aur DOM stubs se test hua hai, awaaz kabhi suni nahi gayi), aur frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
+Naya: JavaScript backend (`src/jsbackend.js`), jo har example par VM ke barabar nateeja deta hai (frame by frame test). Aur ek HTML file wala export (`bin/export.js`), jis ki teen games `exports/` mein hain. Tafseel `docs/EXPORT.md` mein.
+
+Abhi nahi hai: asli browser, phone aur sound par test (playground sirf Node mein parse aur DOM stubs se test hua hai, awaaz kabhi suni nahi gayi), aur frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
 
 ## Docs
 
 - `docs/LANGUAGE.md`: zaban ke words, types, functions aur error messages
 - `docs/GAME-API.md`: game ke built-in functions
 - `docs/HOW-IT-WORKS.md`: andar ka pipeline, bytecode aur record/replay
+- `docs/EXPORT.md`: game ko ek HTML file mein kaise export karein
 - `docs/ROADMAP.md`: kya baaki hai
