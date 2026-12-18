@@ -43,7 +43,7 @@ Mirza ke saath keyword badalne ke liye `src/keywords.js` dekhein. Naam badalne k
 
 ## Kya ban chuka hai aur kya nahi
 
-Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), `for` loop aur `range`, `frameCount`, record aur replay, aur do dialects. Naya: records (`{ x: 1, y: 2 }`, field ke saath), scenes (`scene`, `enter`, `every frame`, `when key`, `switch`), standard helpers (`clamp`, `distance`, `inside`, timers), text ki grid se sprites (`sprite`, `drawSprite`, `tileAt`), aur named sounds (`sound("coin")`).
+Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), `for` loop aur `range`, `frameCount`, record aur replay, aur do dialects. Naya: records (`{ x: 1, y: 2 }`, field ke saath), scenes (`scene`, `enter`, `every frame`, `when key`, `switch`), standard helpers (`clamp`, `distance`, `inside`, timers), text ki grid se sprites (`sprite`, `drawSprite`, `tileAt`), animated sprites ke frames (`animSprite`, `drawFrame`, `animFrame`), aur named sounds (`sound("coin")`).
 
 Naya: particles (`burst`, `particleCount`), jo scene ke andar chhote dhabbe banate hain aur seeded random se replay ke saath match karte hain.
 

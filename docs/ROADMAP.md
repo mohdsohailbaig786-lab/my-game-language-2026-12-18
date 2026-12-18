@@ -20,6 +20,7 @@
 - Shooter example (English aur Roman Urdu): title, khel, game over, lives, best score, cooldown, aur record/replay
 - Tests ab 186 hain (`npm test`), jin mein shooter dono dialects mein chalta hai
 - Particles: `burst(x, y, color, count, life)` aur `particleCount()`, scene ke andar, cap ke saath (60 per burst, 300 kul), seeded random se replay ke saath same, dono dialects mein
+- Sprite animation: `animSprite` (2 se 16 frames, khali line se alag), `drawFrame`, `animFrame(s, every)`, `spriteFrames`, dono dialects mein
 
 ## Abhi nahi hua (ya sirf kuch hissa)
 
@@ -30,7 +31,6 @@
 
 ## Agla kaam
 
-1. Sprites ko animation frames dena (ek sprite ke do ya zyada frames)
-2. Roman Urdu ke error messages
-3. Asli browser mein playground ka test (game chalna, Space, awaaz)
-4. Frame rate ka measurement aur bade games ke liye budget ka hisaab
+1. Roman Urdu ke error messages
+2. Asli browser mein playground ka test (game chalna, Space, awaaz)
+3. Frame rate ka measurement aur bade games ke liye budget ka hisaab

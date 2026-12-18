@@ -4,7 +4,7 @@
 
 import { MgError } from './errors.js';
 import { show, isRecord } from './ops.js';
-import { buildSprite, MAX_SPRITES } from './sprites.js';
+import { buildSprite, buildAnimation, MAX_SPRITES } from './sprites.js';
 import { SOUNDS, soundNames, playTones } from './sounds.js';
 
 export const WIDTH = 320;
@@ -78,7 +78,11 @@ const DEFS = [
   ['beep', 'nn', (g, freq, ms) => g.beep(freq, ms)],
   ['sound', 's', (g, name) => g.sound(name)],
   ['sprite', 'sa', (g, grid, palette) => g.addSprite(grid, palette)],
+  ['animSprite', 'sa', (g, grid, palette) => g.addAnimSprite(grid, palette)],
   ['drawSprite', 'nnnn', (g, n, x, y, scale) => g.drawSprite(n, x, y, scale)],
+  ['drawFrame', 'nnnnn', (g, n, f, x, y, scale) => g.drawFrame(n, f, x, y, scale)],
+  ['animFrame', 'nn', (g, n, every) => g.animFrame(n, every)],
+  ['spriteFrames', 'n', (g, n) => g.spriteOf(n, 'spriteFrames').frames.length],
   ['spriteWidth', 'n', (g, n) => g.spriteOf(n, 'spriteWidth').width],
   ['spriteHeight', 'n', (g, n) => g.spriteOf(n, 'spriteHeight').height],
   ['tileAt', 'nnn', (g, n, col, row) => {
@@ -172,7 +176,14 @@ export class Game {
   }
 
   addSprite(grid, palette) {
-    const sp = buildSprite(grid, palette);
+    return this.keepSprite(buildSprite(grid, palette));
+  }
+
+  addAnimSprite(grid, palette) {
+    return this.keepSprite(buildAnimation(grid, palette));
+  }
+
+  keepSprite(sp) {
     if (this.sprites.length >= MAX_SPRITES) {
       throw new MgError(`A game can make at most ${MAX_SPRITES} sprites. Make each sprite once at the top, not inside every frame`);
     }
@@ -188,11 +199,31 @@ export class Game {
   }
 
   drawSprite(n, x, y, scale) {
-    const sp = this.spriteOf(n, 'drawSprite');
-    if (scale < 1) throw new MgError('"drawSprite" needs a scale of 1 or more');
+    this.drawCells(this.spriteOf(n, 'drawSprite').cells, x, y, scale, 'drawSprite');
+  }
+
+  // Draws one picture of an animated sprite. The frame number wraps, so 5 on a 4-frame sprite is frame 1.
+  drawFrame(n, f, x, y, scale) {
+    const sp = this.spriteOf(n, 'drawFrame');
+    const k = sp.frames.length;
+    const i = ((Math.floor(f) % k) + k) % k;
+    this.drawCells(sp.frames[i], x, y, scale, 'drawFrame');
+  }
+
+  // Which picture to show now: it changes every `every` frames and goes round again at the end.
+  animFrame(n, every) {
+    const sp = this.spriteOf(n, 'animFrame');
+    if (!(every >= 1)) {
+      throw new MgError('"animFrame" needs a gap of 1 or more frames, like 6 for a new picture every 6 frames');
+    }
+    return Math.floor(this.frames / every) % sp.frames.length;
+  }
+
+  drawCells(cells, x, y, scale, name) {
+    if (scale < 1) throw new MgError(`"${name}" needs a scale of 1 or more`);
     if (!this.ctx) return;
     const o = this.offset();
-    sp.cells.forEach((row, r) => row.forEach((color, c) => {
+    cells.forEach((row, r) => row.forEach((color, c) => {
       if (color === null) return;
       this.ctx.fillStyle = color;
       this.ctx.fillRect(x + o + c * scale, y + o + r * scale, scale, scale);

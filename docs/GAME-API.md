@@ -60,6 +60,13 @@ Sprite ek chhoti si tasveer hoti hai jo program ke andar text ki lines se banti 
 - `sprite(grid, colors)`: sprite banata hai aur uska number deta hai (pehla 0, phir 1, aur aage). `grid` text hai jisme har line ek row hai, lines ke beech `\n` likhein. Har akshar ek rang hai, jo `colors` record mein us naam se likha ho. Dot `.` ka matlab khali jagah hai, wahan kuch nahi banta. `colors` ka field ka naam ek hi akshar ho sakta hai.
 - `drawSprite(s, x, y, scale)`: sprite ko `x` aur `y` par banata hai. `scale` se har akshar ka size badhta hai (kam se kam 1).
 - `spriteWidth(s)`, `spriteHeight(s)`: sprite ke akshar kitne column aur row mein hain.
+- `animSprite(grid, colors)`: ek sprite jis ke do ya zyada frames (tasveeren) hain. Har frame ek alag grid hai, aur frames ke beech ek khali line likhein. Sab frames ka size ek jaisa hona chahiye, aur 16 frames tak ho sakte hain. Ye bhi sprite ka number deta hai.
+- `drawFrame(s, f, x, y, scale)`: sprite ka frame number `f` banata hai. Number ghoomta hai, to 4 frames ke sprite par `f` 4 ho to frame 0 aur -1 ho to aakhri frame.
+- `animFrame(s, every)`: kaun sa frame abhi dikhana hai. Har `every` frames par agla frame aata hai, aur aakhir mein wapas pehla. `every` 1 ya usse zyada hona chahiye. Jaise `drawFrame(s, animFrame(s, 6), x, y, 2)`.
+- `spriteFrames(s)`: sprite mein kitne frames hain.
+- `sprite` ek hi tasveer ke liye hai. Agar usme khali line ho, to friendly error aata hai aur `animSprite` use karne ko kaha jata hai.
+- `drawSprite` aur `tileAt` animated sprite ka pehla frame use karte hain.
+
 - `tileAt(s, col, row)`: us khane ka rang text mein deta hai, jaise `"red"`. Dot ya grid ke bahar ho to khali text `""`. Tile map ya takra-ne ki jaanch ke liye kaam aata hai.
 
 ```
@@ -67,7 +74,7 @@ let ship = sprite("..a..\n.aaa.\naaaaa", { a: "#38bdf8" })
 drawSprite(ship, 100, 300, 3)
 ```
 
-- Sprite ek baar upar banayein, `every frame` ke andar nahi. Ek game mein 500 se zyada sprite nahi ban sakte, aur ek sprite mein 64 se zyada akshar ya row nahi ho sakti.
+- Sprite (aur animated sprite) ek baar upar banayein, `every frame` ke andar nahi. Ek game mein 500 se zyada sprite nahi ban sakte, aur ek sprite mein 64 se zyada akshar ya row nahi ho sakti.
 - Rows ki lambai ek jaisi honi chahiye. Agar nahi, to friendly error mein row ka number aata hai.
 - `colors` record mein har akshar ka rang text mein hona chahiye, jaise `"red"`.
 - Browser mein na ho canvas, to `drawSprite` kuch nahi banata, lekin galti ki jaanch phir bhi hoti hai.

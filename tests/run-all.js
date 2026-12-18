@@ -10,6 +10,7 @@ import './records-scenes.test.js';
 import './sprites-sounds.test.js';
 import './shooter.test.js';
 import './particles.test.js';
+import './animation.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);
