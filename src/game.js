@@ -186,6 +186,11 @@ const DEFS = [
   ['pow', 'nn', (g, a, b) => Math.pow(a, b)],
   ['lerp', 'nnn', (g, a, b, t) => a + (b - a) * t],
   ['atan2', 'nn', (g, y, x) => Math.atan2(y, x)],
+  ['wrap', 'nnn', (g, v, lo, hi) => {
+    if (hi <= lo) throw new MgError({ en: '"wrap" needs hi to be more than lo', ur: '"wrap" ko chahiye ki hi, lo se bada ho' });
+    const span = hi - lo;
+    return ((v - lo) % span + span) % span + lo;
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

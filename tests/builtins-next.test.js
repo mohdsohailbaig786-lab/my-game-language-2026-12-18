@@ -45,3 +45,9 @@ test('lerp gives the point between two numbers, t from 0 to 1', () => {
 test('atan2 gives the angle of a point, in radians', () => {
   assert.deepEqual(printedBoth('print(round(atan2(1, 0) * 100))\nprint(round(atan2(0, -1) * 100))\nprint(round(atan2(-1, 0) * 100))\n'), ['157', '314', '-157']);
 });
+
+test('wrap keeps a number inside a range by going round, and refuses a range that is not going up', () => {
+  assert.deepEqual(printedBoth('print(wrap(12, 0, 10))\nprint(wrap(-1, 0, 10))\nprint(wrap(5, 0, 10))\n'), ['2', '9', '5']);
+  assert.ok(errorOf('print(wrap(1, 5, 5))\n').includes('"wrap" needs hi to be more than lo'));
+  assert.ok(errorOf('likho(wrap(1, 5, 5))\n', 'ur').includes('"wrap" ko chahiye ki hi, lo se bada ho'));
+});

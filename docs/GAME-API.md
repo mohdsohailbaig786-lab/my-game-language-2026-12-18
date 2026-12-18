@@ -58,6 +58,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `pow(a, b)`: `a` ko `b` ki power tak. `pow(2, 10)` ka matlab 1024.
 - `lerp(a, b, t)`: `a` aur `b` ke beech ka point. `t` 0 par `a`, 1 par `b` hota hai. `t` 0.5 ho to beech mein.
 - `atan2(y, x)`: point (x, y) ka angle radian mein, `-pi` se `pi` tak. Game mein direction nikalne ke liye.
+- `wrap(v, lo, hi)`: `v` ko `lo` aur `hi` ke beech ghuma deta hai. `wrap(12, 0, 10)` ka matlab 2. `hi` `lo` se bada hona chahiye.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
