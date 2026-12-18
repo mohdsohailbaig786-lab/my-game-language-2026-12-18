@@ -190,3 +190,39 @@ test('break is a keyword now, so it cannot be used as a variable name', () => {
   const res = check('let break = 1\n', { dialect: 'en' });
   assert.equal(res.ok, false);
 });
+
+// A quick tap on a phone: the key goes down and up between two steps. keyDown must still be true
+// for the next step, on the VM and on the JavaScript backend, and in a replay of the recording.
+test('a tap that is released before the next step still counts as keyDown for that step', () => {
+  const src = `let n = 0
+every frame {
+  if keyDown("Space") { n = n + 1 }
+  print(n)
+}
+`;
+  const vmOut = [];
+  const { game } = createGame(src, { dialect: 'en', seed: 1, onPrint: (l) => vmOut.push(l) });
+  game.start();
+  const log = game.record();
+  game.press('Space');
+  game.release('Space');
+  game.tick();
+  game.tick();
+  assert.deepEqual(vmOut, ['1', '1'], 'held for the step after the tap, not after');
+
+  const jsOut = [];
+  const jsGame = new Game({ seed: 1, onPrint: (l) => jsOut.push(l) });
+  jsGame.attach(loadJs(compileToJs(src, { dialect: 'en' }), { O, getField, setField, MgError }, jsGame));
+  jsGame.start();
+  jsGame.press('Space');
+  jsGame.release('Space');
+  jsGame.tick();
+  jsGame.tick();
+  assert.deepEqual(jsOut, vmOut, 'the JavaScript backend matches');
+
+  const again = [];
+  const second = createGame(src, { dialect: 'en', seed: 1, onPrint: (l) => again.push(l) });
+  second.game.start();
+  second.game.replay(log);
+  assert.deepEqual(again, vmOut, 'a replay of the recording matches');
+});

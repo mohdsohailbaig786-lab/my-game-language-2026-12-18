@@ -64,7 +64,7 @@ const DEFS = [
   ['rect', 'nnnns', (g, x, y, w, h, c) => g.rect(x, y, w, h, c)],
   ['circle', 'nnns', (g, x, y, r, c) => g.circle(x, y, r, c)],
   ['text', 'snns', (g, s, x, y, c) => g.text(s, x, y, c)],
-  ['keyDown', 's', (g, k) => g.keys.has(k)],
+  ['keyDown', 's', (g, k) => g.frameKeys.has(k)],
   ['pointerX', '', (g) => g.pointer.x],
   ['pointerY', '', (g) => g.pointer.y],
   ['pointerDown', '', (g) => g.pointer.down],
@@ -215,6 +215,8 @@ export class Game {
     this.muted = muted; // when true, beep() and sound() stay quiet (the game logic is the same)
     this.bestMem = 0;
     this.keys = new Set();
+    // Keys that count as held during the current step: held now, or pressed since the last step.
+    this.frameKeys = new Set();
     this.pointer = { x: 0, y: 0, down: false };
     this.pendingKeys = [];
     this.pendingTouches = 0;
@@ -491,10 +493,13 @@ export class Game {
 
   // One fixed step. Input that arrived since the last step is handled first.
   tick() {
+    // A quick tap (press and release between two steps) still counts as held for one step.
+    const held = new Set([...this.keys, ...this.pendingKeys]);
+    this.frameKeys = held;
     const entry = {
       keys: this.pendingKeys,
       touches: this.pendingTouches,
-      held: [...this.keys],
+      held: [...held],
       pointer: { ...this.pointer },
     };
     this.pendingKeys = [];
@@ -521,7 +526,7 @@ export class Game {
 
   replay(log) {
     for (const entry of log) {
-      this.keys = new Set(entry.held);
+      this.frameKeys = new Set(entry.held);
       this.pointer = { ...entry.pointer };
       this.advance(entry);
     }
