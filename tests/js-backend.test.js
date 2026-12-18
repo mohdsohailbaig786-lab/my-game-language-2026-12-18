@@ -176,7 +176,7 @@ test('js backend source has no imports and no outside references', () => {
 });
 
 test('js backend reports a bad field with the same line and column as the VM', () => {
-  const src = 'let p = {x: 1}\non start\n  print(p.y)\nend\n';
+  const src = 'let p = { x: 1 }\nwhen start {\n  print(p.y)\n}\n';
   const vm = createGame(src, { dialect: 'en', seed: 1 });
   let vmErr = null;
   try { vm.game.start(); } catch (e) { vmErr = e; }
