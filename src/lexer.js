@@ -102,6 +102,9 @@ export function lex(src, dialect = 'en') {
     if (ch === '&') {
       throw new MgError({ en: 'Use the word "and" instead of "&" or "&&"', ur: 'Ye "&" ya "&&" ki jagah "aur" likhein' }, { line, col });
     }
+    if (ch === ';') {
+      throw new MgError({ en: 'Mirza does not need ";" at the end of a line. Start the next step on a new line', ur: '";" ki zaroorat nahi. Agla kaam nayi line par likhein' }, { line, col });
+    }
     if (ch === '|') {
       throw new MgError({ en: 'Use the word "or" instead of "|" or "||"', ur: 'Ye "|" ya "||" ki jagah "ya" likhein' }, { line, col });
     }

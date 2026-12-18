@@ -38,3 +38,8 @@ test('hint: "+=" and the other "op=" forms are written out in full', () => {
   assert.match(errorFor('let a = 1\na += 2\n'), /"\+=" is not in Mirza\. To change a value, write it out: name = name \+ value \(line 2, column 3\)/);
   assert.match(errorFor('rakho a = 1\na -= 2\n', 'ur'), /"-=" Mirza mein nahi hota\. Value badalne ke liye likhein: naam = naam - value \(line 2, column 3\)/);
 });
+
+test('hint: ";" is not needed, the next step goes on a new line', () => {
+  assert.match(errorFor('let a = 1;\nprint(a)\n'), /does not need ";" at the end of a line\. Start the next step on a new line \(line 1, column 10\)/);
+  assert.match(errorFor('rakho a = 1;\n', 'ur'), /";" ki zaroorat nahi\. Agla kaam nayi line par likhein \(line 1, column 12\)/);
+});
