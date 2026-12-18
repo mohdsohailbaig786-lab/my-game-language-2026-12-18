@@ -43,3 +43,8 @@ test('hint: ";" is not needed, the next step goes on a new line', () => {
   assert.match(errorFor('let a = 1;\nprint(a)\n'), /does not need ";" at the end of a line\. Start the next step on a new line \(line 1, column 10\)/);
   assert.match(errorFor('rakho a = 1;\n', 'ur'), /";" ki zaroorat nahi\. Agla kaam nayi line par likhein \(line 1, column 12\)/);
 });
+
+test('hint: square brackets are explained as newList() and push()', () => {
+  assert.match(errorFor('let xs = [1, 2]\n'), /Mirza has no \[ \] lists\. Make a list with newList\(\) and add values with push\(list, value\) \(line 1, column 10\)/);
+  assert.match(errorFor('rakho xs = [1]\n', 'ur'), /push\(list, value\) se dalein \(line 1, column 12\)/);
+});
