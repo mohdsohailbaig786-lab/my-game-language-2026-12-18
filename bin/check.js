@@ -11,7 +11,13 @@ if (!file) {
   process.exit(2);
 }
 const path = resolvePath(file);
-const src = readFileSync(path, 'utf8');
+let src;
+try {
+  src = readFileSync(path, 'utf8');
+} catch {
+  console.error(`Galti: file nahi mili: ${file}. Naam aur jagah check karein`);
+  process.exit(2);
+}
 const result = check(src, { dialect: dialectFor(basename(path)) });
 for (const e of result.errors) console.log(`Galti: ${e}`);
 for (const w of result.warnings) console.log(`Nishan: ${w}`);

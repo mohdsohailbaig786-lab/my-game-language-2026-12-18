@@ -1,0 +1,20 @@
+// The command-line tools: friendly messages instead of stack traces, and clear exit codes.
+import { spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, assert } from './harness.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(here, '..');
+
+function run(script, args) {
+  const res = spawnSync(process.execPath, [join(ROOT, 'bin', script), ...args], { encoding: 'utf8' });
+  return { status: res.status, out: res.stdout + res.stderr };
+}
+
+test('check: a missing file gives a friendly message, not a stack trace', () => {
+  const res = run('check.js', ['no-such-game.mg']);
+  assert.equal(res.status, 2);
+  assert.ok(res.out.includes('Galti: file nahi mili: no-such-game.mg'), res.out);
+  assert.ok(!res.out.includes('    at '), 'no stack trace');
+});
