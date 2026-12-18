@@ -19,6 +19,15 @@ export const DIALECTS = {
   },
 };
 
+// Words from other languages that Mirza does not have. Each one gives the Mirza way instead.
+const nothingWord = (name) => ({
+  en: `"${name}" is not a Mirza word. Mirza has no empty value, so give a value like 0 or ""`,
+  ur: `"${name}" Mirza ka lafz nahi hai. Mirza mein khali value nahi hoti, jaise 0 ya "" likhein`,
+});
+export const FOREIGN_WORDS = new Map([
+  ['null', nothingWord], ['nil', nothingWord], ['None', nothingWord], ['undefined', nothingWord], ['NULL', nothingWord],
+]);
+
 // Built-in names that can also be written in a dialect (game API names stay English).
 export const BUILTIN_ALIASES = {
   en: {},

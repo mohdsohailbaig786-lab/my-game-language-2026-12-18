@@ -112,3 +112,9 @@ test('hint: triple quotes say to write one line of text, with \\n for a new line
   assert.match(errorFor('let a = """hi"""\n'), /Mirza has no triple quotes\. Write the text on one line, and use \\n for a new line \(line 1, column 9\)/);
   assert.match(errorFor('rakho a = """hi"""\n', 'ur'), /Mirza mein teen quote nahi hote\. Text ek line mein likhein, nayi line ke liye \\n likhein \(line 1, column 11\)/);
 });
+
+test('hint: null, nil, None and undefined are not Mirza words, and the hint says to give a value', () => {
+  assert.match(errorFor('let a = null\n'), /"null" is not a Mirza word\. Mirza has no empty value, so give a value like 0 or "" \(line 1, column 9\)/);
+  assert.match(errorFor('let a = None\n'), /"None" is not a Mirza word/);
+  assert.match(errorFor('rakho a = nil\n', 'ur'), /"nil" Mirza ka lafz nahi hai\. Mirza mein khali value nahi hoti, jaise 0 ya "" likhein \(line 1, column 11\)/);
+});

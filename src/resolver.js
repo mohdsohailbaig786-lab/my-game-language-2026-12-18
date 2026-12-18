@@ -1,3 +1,4 @@
+import { FOREIGN_WORDS } from './keywords.js';
 // Step 3: scopes. Finds undefined names (error, with a "did you mean"), gives every
 // variable a slot, and collects warnings for values that are set but never read.
 
@@ -64,6 +65,7 @@ export function resolve(prog, builtins) {
       if (read) g.used = true;
       return { kind: 'global', index: g.index, constant: !!g.node.constant };
     }
+    if (FOREIGN_WORDS.has(name)) err(FOREIGN_WORDS.get(name)(name), node);
     return err({ en: `"${name}" is not defined`, ur: `"${name}" pehle define nahi hua` }, node, suggest(name, visibleNames(ctx)));
   }
 
@@ -185,6 +187,7 @@ export function resolve(prog, builtins) {
           e.callKind = 'host';
           return;
         }
+        if (FOREIGN_WORDS.has(e.name)) err(FOREIGN_WORDS.get(e.name)(e.name), e);
         return err({ en: `Function "${e.name}" is not defined`, ur: `Function "${e.name}" define nahi hua` }, e, suggest(e.name, [...fns.keys(), ...builtins.keys()]));
       }
       default:
