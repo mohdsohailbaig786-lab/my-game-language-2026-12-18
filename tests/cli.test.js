@@ -98,3 +98,10 @@ test('compile: a missing file gives a friendly message, and --help exits 0', () 
   assert.equal(help.status, 0);
   assert.ok(help.out.includes('Kaise use karein: node bin/compile.js game.mg'), help.out);
 });
+
+test('export: a missing game file gives a friendly message, not a stack trace', () => {
+  const res = run('export.js', ['no-such-game.mg']);
+  assert.equal(res.status, 2);
+  assert.ok(res.out.includes('Galti: file nahi mili: no-such-game.mg'), res.out);
+  assert.ok(!res.out.includes('    at '), 'no stack trace');
+});

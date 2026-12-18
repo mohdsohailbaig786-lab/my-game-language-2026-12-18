@@ -71,7 +71,13 @@ for (const name of RUNTIME_FILES) {
 }
 
 const srcPath = resolvePath(file);
-const src = readFileSync(srcPath, 'utf8');
+let src;
+try {
+  src = readFileSync(srcPath, 'utf8');
+} catch {
+  console.error(`Galti: file nahi mili: ${file}. Naam aur jagah check karein`);
+  process.exit(2);
+}
 try {
   const html = buildSingleFile({ src, dialect: dialectFor(basename(srcPath)), title, moduleFiles, portal: opts.portal });
   if (asZip) {
