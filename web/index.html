@@ -12,6 +12,8 @@
     canvas { background: #0f172a; border: 1px solid #374151; touch-action: none; max-width: 100%; height: auto; }
     button, select { font-size: 15px; padding: 6px 12px; margin-right: 6px; }
     #pad { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; max-width: 340px; }
+    .error { color: #b91c1c; margin-top: 6px; }
+    .error-source { background: #f1f5f9; color: #0f172a; padding: 6px; overflow-x: auto; margin: 4px 0; }
     #pad button { font-size: 16px; padding: 8px 12px; margin: 0; min-width: 44px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
     #status { color: #fde047; font: 14px monospace; min-height: 18px; margin-top: 6px; }
     #msg { white-space: pre-wrap; font: 13px monospace; min-height: 40px; margin-top: 8px; color: #fca5a5; }
@@ -36,24 +38,11 @@
   </div>
   <div id="msg"></div>
   <script type="module">
-    import { createGame, check, dialectFor } from '../src/mirza.js';
+    import { createGame, compileSource } from '../src/mirza.js';
     import { startLoop } from '../src/game.js';
+    import { describeError } from '../src/errorview.js';
     import { mountControls, readFlag, writeFlag, PREF_MUTED } from './controls.js';
-
-    const EXAMPLES = [
-      ['Snake (English)', 'snake.mg', 'en'],
-      ['Catch (English)', 'catch.mg', 'en'],
-      ['Catch (Roman Urdu)', 'ur/catch.mgur', 'ur'],
-      ['Snake (Roman Urdu)', 'ur/snake.mgur', 'ur'],
-      ['Dodge (English)', 'dodge.mg', 'en'],
-      ['Dodge (Roman Urdu)', 'ur/dodge.mgur', 'ur'],
-      ['Shooter (English)', 'shooter.mg', 'en'],
-      ['Shooter (Roman Urdu)', 'ur/shooter.mgur', 'ur'],
-      ['Coin Hop (English)', 'coins.mg', 'en'],
-      ['Coin Hop (Roman Urdu)', 'ur/coins.mgur', 'ur'],
-      ['Maze Runner (English)', 'maze.mg', 'en'],
-      ['Maze Runner (Roman Urdu)', 'ur/maze.mgur', 'ur'],
-    ];
+    import { EXAMPLES } from './examples.js';
     const src = document.getElementById('src');
     const pick = document.getElementById('pick');
     const msg = document.getElementById('msg');
@@ -68,7 +57,36 @@
     try { storage = window.localStorage; } catch { storage = null; }
     let muted = readFlag(storage, PREF_MUTED);
 
-    EXAMPLES.forEach(([label], i) => pick.add(new Option(label, i)));
+    EXAMPLES.forEach((ex, i) => pick.add(new Option(ex.label, i)));
+
+    // Shows an error as text only: the message, the place, the source line and a caret under the column.
+    // Everything goes through textContent, so no part of a program can become HTML.
+    function showError(err, source, dialect) {
+      const view = describeError(err, { source, dialect });
+      msg.textContent = '';
+      const box = document.createElement('div');
+      box.className = 'error';
+      const text = document.createElement('div');
+      text.textContent = view.message;
+      box.appendChild(text);
+      if (view.where) {
+        const where = document.createElement('div');
+        where.textContent = view.where;
+        box.appendChild(where);
+      }
+      if (view.sourceLine) {
+        const code = document.createElement('pre');
+        code.className = 'error-source';
+        code.textContent = view.sourceLine + '\n' + view.caret;
+        box.appendChild(code);
+      }
+      if (view.hint) {
+        const hint = document.createElement('div');
+        hint.textContent = view.hint;
+        box.appendChild(hint);
+      }
+      msg.appendChild(box);
+    }
 
     // Every input (keyboard, touch buttons) goes through these two functions.
     // While paused, input is ignored, so nothing piles up for later.
@@ -98,7 +116,7 @@
     controls.setMuted(muted);
 
     async function loadExample(i) {
-      const [, file] = EXAMPLES[i];
+      const file = EXAMPLES[i].file;
       const text = await (await fetch(`../examples/${file}`)).text();
       src.value = text;
       return text;
@@ -108,10 +126,11 @@
       stop();
       msg.textContent = '';
       out.textContent = '';
-      const [, file, dialect] = EXAMPLES[pick.value];
-      const r = check(src.value, { dialect });
-      if (!r.ok) {
-        msg.textContent = r.errors.join('\n');
+      const { dialect } = EXAMPLES[pick.value];
+      try {
+        compileSource(src.value, { dialect });
+      } catch (err) {
+        showError(err, src.value, dialect);
         return;
       }
       try {
@@ -129,10 +148,10 @@
         status.textContent = '';
         stopLoop = startLoop(current.game, {
           isPaused: () => paused,
-          onError: (err) => { msg.textContent = err.format ? err.format() : 'Something went wrong.'; },
+          onError: (err) => showError(err, src.value, dialect),
         });
       } catch (err) {
-        msg.textContent = err.format ? err.format() : 'Something went wrong.';
+        showError(err, src.value, dialect);
       }
     }
 
