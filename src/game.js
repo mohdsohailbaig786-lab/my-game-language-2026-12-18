@@ -191,6 +191,7 @@ const DEFS = [
     const span = hi - lo;
     return ((v - lo) % span + span) % span + lo;
   }],
+  ['upper', 's', (g, s) => s.toUpperCase()],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

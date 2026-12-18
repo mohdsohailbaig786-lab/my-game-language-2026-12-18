@@ -51,3 +51,7 @@ test('wrap keeps a number inside a range by going round, and refuses a range tha
   assert.ok(errorOf('print(wrap(1, 5, 5))\n').includes('"wrap" needs hi to be more than lo'));
   assert.ok(errorOf('likho(wrap(1, 5, 5))\n', 'ur').includes('"wrap" ko chahiye ki hi, lo se bada ho'));
 });
+
+test('upper turns a text into capitals', () => {
+  assert.deepEqual(printedBoth('print(upper("abc"))\n'), ['ABC']);
+});
