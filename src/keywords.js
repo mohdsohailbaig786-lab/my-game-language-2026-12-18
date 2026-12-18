@@ -29,6 +29,7 @@ const wordFor = (en, ur) => () => ({ en, ur });
 export const FOREIGN_WORDS = new Map([
   ['null', nothingWord], ['nil', nothingWord], ['None', nothingWord], ['undefined', nothingWord], ['NULL', nothingWord],
   ['append', wordFor("Mirza has no \"append\". To add a value to a list, use push(list, value)", "Mirza mein \"append\" nahi hota. List mein value dalne ke liye push(list, value) likhein")],
+  ['length', wordFor("Mirza has no \"length\". To count the items in a list, use size(list)", "Mirza mein \"length\" nahi hota. List ke items ginne ke liye size(list) likhein")],
 ]);
 
 // Built-in names that can also be written in a dialect (game API names stay English).

@@ -154,3 +154,8 @@ test('hint: "append" is not Mirza, the hint says to use push (English and Roman 
   assert.ok(errorFor('let a = append(1, 2)\n').endsWith('Mirza has no "append". To add a value to a list, use push(list, value) (line 1, column 9)'));
   assert.ok(errorFor('rakho a = append(1, 2)\n', 'ur').endsWith('Mirza mein "append" nahi hota. List mein value dalne ke liye push(list, value) likhein (line 1, column 11)'));
 });
+
+test('hint: "length" is not Mirza, the hint says to use size (English and Roman Urdu)', () => {
+  assert.ok(errorFor('let a = length(1)\n').endsWith('Mirza has no "length". To count the items in a list, use size(list) (line 1, column 9)'));
+  assert.ok(errorFor('rakho a = length(1)\n', 'ur').endsWith('Mirza mein "length" nahi hota. List ke items ginne ke liye size(list) likhein (line 1, column 11)'));
+});
