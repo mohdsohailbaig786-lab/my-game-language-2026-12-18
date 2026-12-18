@@ -1,11 +1,16 @@
 // The meaning of every operator. The VM and the JavaScript backend both call these,
 // so the two targets cannot drift apart on arithmetic, comparisons or type checks.
 
-import { MgError } from './errors.js';
+import { MgError, suggest } from './errors.js';
 
 const fail = (message) => {
   throw new MgError(message);
 };
+
+// A record is a plain object with no prototype, made by { name: value }. Lists are arrays.
+export function isRecord(v) {
+  return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === null;
+}
 
 export function show(v) {
   if (v === undefined) return 'nothing';
@@ -13,7 +18,27 @@ export function show(v) {
   if (typeof v === 'number') return `number ${v}`;
   if (typeof v === 'boolean') return v ? 'yes (true)' : 'no (false)';
   if (Array.isArray(v)) return 'a list';
+  if (isRecord(v)) return 'a record';
   return 'a value';
+}
+
+// Records have fixed fields. Reading or writing a field that was never made is an error.
+function checkField(r, name) {
+  if (!isRecord(r)) fail(`"${name}" is a field of a record, but this is ${show(r)}`);
+  if (Object.prototype.hasOwnProperty.call(r, name)) return;
+  const names = Object.keys(r);
+  const list = names.length ? `Its fields are: ${names.join(', ')}` : 'It has no fields';
+  throw new MgError(`This record has no field "${name}". ${list}`, { hint: suggest(name, names) });
+}
+
+export function getField(r, name) {
+  checkField(r, name);
+  return r[name];
+}
+
+export function setField(r, name, v) {
+  checkField(r, name);
+  r[name] = v;
 }
 
 // Conditions must be real yes/no values. Nothing else counts as true or false.

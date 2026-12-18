@@ -2,7 +2,7 @@
 // handler) gets its own instruction budget, so a loop that never ends stops with a
 // friendly message instead of freezing the page.
 
-import { O } from './ops.js';
+import { O, getField, setField } from './ops.js';
 import { OP, OPNAMES } from './compiler.js';
 import { MgError } from './errors.js';
 
@@ -20,6 +20,8 @@ export class VM {
     this.host = host;
     this.budget = budget;
     this.globals = new Array(program.globalCount).fill(undefined);
+    this.scene = -1; // index of the scene on screen, -1 before the first one starts
+    this.pending = null; // scene index waiting to be entered (set by "switch")
   }
 
   exec(chunk, args) {
@@ -110,6 +112,27 @@ export class VM {
           case OP.POP:
             st.pop();
             break;
+          case OP.GETF:
+            st.push(getField(st.pop(), this.p.fieldNames[a]));
+            break;
+          case OP.SETF: {
+            const v = st.pop();
+            setField(st.pop(), this.p.fieldNames[a], v);
+            break;
+          }
+          case OP.MKREC: {
+            const vals = st.splice(st.length - b, b);
+            const names = this.p.shapes[a];
+            const r = Object.create(null);
+            names.forEach((n, i) => {
+              r[n] = vals[i];
+            });
+            st.push(r);
+            break;
+          }
+          case OP.SWITCH:
+            this.pending = a;
+            break;
           default:
             throw new MgError('Internal error: unknown step in the program');
         }
@@ -123,15 +146,44 @@ export class VM {
     }
   }
 
+  sceneName() {
+    return this.scene < 0 ? '' : this.p.sceneNames[this.scene];
+  }
+
+  // Enters the pending scene, then any scene that its enter block switches to.
+  // The hop limit stops two scenes that switch to each other forever.
+  applyPending() {
+    let hops = 0;
+    while (this.pending !== null) {
+      hops++;
+      if (hops > 50) {
+        throw new MgError('The screens keep switching to each other. Check that a "switch" is not run again and again');
+      }
+      const to = this.pending;
+      this.pending = null;
+      this.scene = to;
+      const enter = this.p.enters[to];
+      if (enter) this.exec(enter, []);
+    }
+  }
+
   runMain() {
-    return this.exec(this.p.main, []);
+    this.exec(this.p.main, []);
+    // The first scene written in the file starts, unless the top of the file already switched.
+    if (this.scene < 0 && this.pending === null && this.p.enters.length > 0) this.pending = 0;
+    this.applyPending();
   }
 
   event(kind, key) {
+    const from = this.scene;
     for (const h of this.p.handlers) {
       if (h.kind !== kind) continue;
       if (kind === 'key' && h.key !== key) continue;
+      if (h.scene !== null && h.scene !== this.scene) continue;
       this.exec(h, []);
+      this.applyPending();
+      // The screen changed, so the rest of this event belongs to the old screen and is skipped.
+      if (this.scene !== from) break;
     }
   }
 }

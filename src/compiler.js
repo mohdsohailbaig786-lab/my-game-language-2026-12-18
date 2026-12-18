@@ -6,6 +6,7 @@ import { OP_OF } from './ops.js';
 export const OP = {
   CONST: 0, LOADL: 1, STOREL: 2, LOADG: 3, STOREG: 4, BIN: 5, NEG: 6, NOT: 7,
   CHK: 8, JF: 9, JFK: 10, JTK: 11, JMP: 12, CALLU: 13, CALLH: 14, RET: 15, POP: 16,
+  GETF: 17, SETF: 18, MKREC: 19, SWITCH: 20,
 };
 
 // Operator names used by the BIN instruction (the operand is an index here).
@@ -65,9 +66,34 @@ export function compile(prog, res) {
     return hostIndex.get(name);
   };
 
+  // Record field names are kept in one table, so each name is stored once.
+  const fieldNames = [];
+  const fieldIndex = new Map();
+  const fieldOf = (name) => {
+    if (!fieldIndex.has(name)) {
+      fieldIndex.set(name, fieldNames.length);
+      fieldNames.push(name);
+    }
+    return fieldIndex.get(name);
+  };
+  // Each record literal has a shape: the list of its field names, in the order written.
+  const shapes = [];
+
   function genExpr(e, E) {
     E.setPos(e.line, e.col);
     switch (e.t) {
+      case 'Record': {
+        for (const f of e.fields) genExpr(f.value, E);
+        E.setPos(e.line, e.col);
+        shapes.push(e.fields.map((f) => f.name));
+        E.emit(OP.MKREC, shapes.length - 1, e.fields.length);
+        return;
+      }
+      case 'Field':
+        genExpr(e.obj, E);
+        E.setPos(e.line, e.col);
+        E.emit(OP.GETF, fieldOf(e.name));
+        return;
       case 'Num':
       case 'Str':
       case 'Bool':
@@ -151,6 +177,15 @@ export function compile(prog, res) {
         E.patch(jf, E.here());
         return;
       }
+      case 'SetField':
+        genExpr(s.obj, E);
+        genExpr(s.value, E);
+        E.setPos(s.line, s.col);
+        E.emit(OP.SETF, fieldOf(s.name));
+        return;
+      case 'Switch':
+        E.emit(OP.SWITCH, s.index);
+        return;
       case 'Return':
         if (s.value) genExpr(s.value, E);
         else E.emit(OP.CONST, konst(undefined));
@@ -181,14 +216,26 @@ export function compile(prog, res) {
     res.topNslots,
   );
   const fns = res.fns.map((f) => ({ name: f.name, arity: f.params.length, ...chunk(f.body, f.nslots) }));
-  const handlers = prog.handlers.map((h) => ({ kind: h.kind, key: h.key, ...chunk(h.body, h.nslots) }));
+  // Top-level handlers have scene null and run on every screen. Scene handlers run only on their scene.
+  const handlers = prog.handlers
+    .filter((h) => h.kind !== 'enter')
+    .map((h) => ({ kind: h.kind, key: h.key, scene: h.scene === undefined ? null : h.scene, ...chunk(h.body, h.nslots) }));
+  // One enter block per scene (or null), in scene order.
+  const enters = prog.scenes.map((sc) => {
+    const h = prog.handlers.find((x) => x.kind === 'enter' && x.scene === sc.index);
+    return h ? chunk(h.body, h.nslots) : null;
+  });
 
   return {
     consts,
     hosts,
+    shapes,
+    fieldNames,
     main,
     fns,
     handlers,
+    sceneNames: prog.scenes.map((sc) => sc.name),
+    enters,
     globalCount: res.globalCount,
     globalNames: res.globalNames,
     warnings: res.warnings,

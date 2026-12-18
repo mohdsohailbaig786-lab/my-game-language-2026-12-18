@@ -29,9 +29,22 @@ Rang text mein dein, jaise `"#38bdf8"` ya `"white"`.
 - `frameCount()`: game shuru hone se ab tak chale frames ki ginti. Timer ke liye use hota hai, jaise `if frameCount() - last >= 45 { }`.
 - `print(value)`: output ki line.
 
-## Screens (ek pattern)
+## Standard helpers
 
-Mirza mein alag screens ka built-in feature nahi hai. Ek variable `screen` rakhein, jiski value `"title"`, `"play"` ya `"over"` ho. `every frame` mein game sirf tab chalayein jab `screen == "play"` ho, aur draw ko screen ke hisab se badlein. Poori misaal `examples/dodge.mg` mein hai, aur Roman Urdu mein `examples/ur/dodge.mgur` mein.
+- `clamp(v, lo, hi)`: v ko lo aur hi ke beech rakhta hai.
+- `min(a, b)`, `max(a, b)`, `abs(v)`
+- `distance(ax, ay, bx, by)`: do points ke beech seedhi doori.
+- `inside(px, py, x, y, w, h)`: point rectangle ke andar hai ya nahi. Click ya touch check karne ke liye.
+- `timerSet(name, frames)`: naam wala timer shuru karta hai, jo itne frames ke baad khatam hota hai. Ek hi naam ke timer ko dobara set kar sakte hain.
+- `timerLeft(name)`: timer ke baaki frames. Jo timer kabhi set nahi hua, uske 0 frames hain.
+- `timerDone(name)`: yes jab timer khatam ho gaya ho (ya set hi na hua ho).
+- `currentScene()`: us scene ka naam jo abhi screen par hai, jaise `"play"`. Scene na ho to khali text.
+
+Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi hain.
+
+## Scenes ya screens
+
+Screens ke liye `scene` use karein, jo LANGUAGE.md mein Scenes mein likha hai. Scene ke andar `enter`, `every frame`, `when key` aur `when touch` likhe jaate hain, aur `switch naam` se screen badalti hai. Puraane tareeke ke liye ek variable `screen` bhi rakh sakte hain, jiski value `"title"`, `"play"` ya `"over"` ho. Poori misaal `examples/dodge.mg` mein hai (ye purane tareeke se likhi hai), aur Roman Urdu mein `examples/ur/dodge.mgur` mein.
 
 ## Sound, save, shake
 

@@ -3,7 +3,7 @@
 // score, and deterministic record and replay of every frame's input.
 
 import { MgError } from './errors.js';
-import { show } from './ops.js';
+import { show, isRecord } from './ops.js';
 
 export const WIDTH = 320;
 export const HEIGHT = 400;
@@ -34,6 +34,10 @@ function checkArg(name, kind, v, i) {
 function fmt(v) {
   if (Array.isArray(v)) return `[${v.map(fmt).join(', ')}]`;
   if (v === undefined) return 'nothing';
+  if (isRecord(v)) {
+    const keys = Object.keys(v);
+    return keys.length ? `{ ${keys.map((k) => `${k}: ${fmt(v[k])}`).join(', ')} }` : '{}';
+  }
   return String(v);
 }
 
@@ -85,6 +89,16 @@ const DEFS = [
     if (!Array.isArray(v)) throw new MgError(`The loop after "in" needs a list, but got ${show(v)}`);
     return v.length;
   }],
+  ['clamp', 'nnn', (g, v, lo, hi) => Math.min(hi, Math.max(lo, v))],
+  ['min', 'nn', (g, a, b) => Math.min(a, b)],
+  ['max', 'nn', (g, a, b) => Math.max(a, b)],
+  ['abs', 'n', (g, v) => Math.abs(v)],
+  ['distance', 'nnnn', (g, ax, ay, bx, by) => Math.hypot(ax - bx, ay - by)],
+  ['inside', 'nnnnnn', (g, px, py, x, y, w, h) => px >= x && px < x + w && py >= y && py < y + h],
+  ['timerSet', 'sn', (g, name, frames) => g.timerSet(name, frames)],
+  ['timerLeft', 's', (g, name) => g.timerLeft(name)],
+  ['timerDone', 's', (g, name) => g.timerLeft(name) <= 0],
+  ['currentScene', '', (g) => (g.vm ? g.vm.sceneName() : '')],
   ['newList', '', () => []],
   ['push', 'la', (g, l, v) => {
     l.push(v);
@@ -134,11 +148,22 @@ export class Game {
     this.frames = 0;
     this.shakeAmount = 0;
     this.recording = null;
+    this.timers = new Map(); // name -> frame number when the timer ends
     this.vm = null;
   }
 
   attach(vm) {
     this.vm = vm;
+  }
+
+  timerSet(name, frames) {
+    this.timers.set(name, this.frames + Math.max(0, Math.ceil(frames)));
+  }
+
+  // Frames left on a timer. A timer that was never set has 0 frames left.
+  timerLeft(name) {
+    const end = this.timers.get(name);
+    return end === undefined ? 0 : Math.max(0, end - this.frames);
   }
 
   call(name, args) {

@@ -6,6 +6,7 @@ import './loops.test.js';
 import './dodge.test.js';
 import './errors.test.js';
 import './snake.test.js';
+import './records-scenes.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);

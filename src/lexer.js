@@ -4,7 +4,7 @@ import { DIALECTS, BUILTIN_ALIASES } from './keywords.js';
 import { MgError } from './errors.js';
 
 const TWO_CHAR = ['==', '!=', '<=', '>='];
-const ONE_CHAR = '(){},=<>+-*/%';
+const ONE_CHAR = '(){},=<>+-*/%.:';
 
 const isDigit = (c) => c !== undefined && c >= '0' && c <= '9';
 const isAlpha = (c) => c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_');

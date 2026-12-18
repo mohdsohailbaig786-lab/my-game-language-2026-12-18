@@ -9,6 +9,8 @@ const UNARY_PREC = 7;
 export function parse(tokens) {
   let p = 0;
   let loopCount = 0;
+  const handlers = [];
+  const scenes = [];
   const cur = () => tokens[p];
   const peekAt = (k) => tokens[Math.min(p + k, tokens.length - 1)];
   const isOp = (v, t = cur()) => t.type === 'op' && t.value === v;
@@ -103,6 +105,50 @@ export function parse(tokens) {
     });
   }
 
+  // { name: value, name: value } makes a record. Fields keep the order they are written in.
+  function parseRecord(open) {
+    const fields = [];
+    const seen = new Set();
+    while (!isOp('}')) {
+      const nameTok = expectId('a field name in the record');
+      if (seen.has(nameTok.value)) fail(`The field "${nameTok.value}" is written twice in this record`, nameTok);
+      seen.add(nameTok.value);
+      expectOp(':');
+      fields.push({ name: nameTok.value, value: parseExpr(0), line: nameTok.line, col: nameTok.col });
+      if (!isOp(',')) break;
+      next();
+    }
+    expectOp('}');
+    return node(open, { t: 'Record', fields });
+  }
+
+  // scene naam { enter { ... } every frame { ... } when key "X" { ... } }
+  // A scene's blocks run only while that scene is on screen. "switch naam" moves to another scene.
+  function parseScene() {
+    const t = next();
+    const nameTok = expectId('a name for the scene after "scene"');
+    const index = scenes.length;
+    scenes.push({ name: nameTok.value, line: nameTok.line, col: nameTok.col, index });
+    expectOp('{');
+    let enters = 0;
+    while (!isOp('}')) {
+      if (cur().type === 'eof') fail('This scene is not closed. Add a "}" after its last block', t);
+      if (isKw('enter')) {
+        const et = next();
+        enters++;
+        if (enters > 1) fail('A scene can have only one enter block', et);
+        handlers.push(node(et, { t: 'Handler', kind: 'enter', key: null, scene: index, body: parseBlock() }));
+      } else if (isKw('every') || isKw('when')) {
+        const h = parseHandler();
+        if (h.kind === 'start') fail('"when start" is written at the top of the file, not inside a scene', h);
+        handlers.push({ ...h, scene: index });
+      } else {
+        fail('Inside a scene I expected "enter", "every frame", "when key" or "when touch"');
+      }
+    }
+    next();
+  }
+
   function parseStmt() {
     const t = cur();
     if (t.type === 'kw') {
@@ -130,6 +176,12 @@ export function parse(tokens) {
           const value = sameLine && !isOp('}') && cur().type !== 'eof' ? parseExpr(0) : null;
           return node(t, { t: 'Return', value });
         }
+        case 'switch': {
+          next();
+          if (cur().type !== 'id') fail(`After "${t.text}" I expected a scene name. Example: ${t.text} play`);
+          const nameTok = next();
+          return node(t, { t: 'Switch', name: nameTok.value });
+        }
         default:
           fail(`The word "${t.text}" cannot start a line here`, t);
       }
@@ -140,6 +192,10 @@ export function parse(tokens) {
       return node(t, { t: 'Assign', name: t.value, value: parseExpr(0) });
     }
     const expr = parseExpr(0);
+    if (isOp('=') && expr.t === 'Field') {
+      next();
+      return node(expr, { t: 'SetField', obj: expr.obj, name: expr.name, value: parseExpr(0) });
+    }
     if (expr.t !== 'Call') {
       fail('Only a function call can stand alone on a line. To keep a value, use "let" or "name = value"', t);
     }
@@ -188,7 +244,22 @@ export function parse(tokens) {
     return left;
   }
 
+  // After a value, ".name" reads a record field. Chains like player.pos.x work too.
+  function parsePostfix(expr) {
+    let e = expr;
+    while (isOp('.')) {
+      next();
+      const nameTok = expectId('a field name after "."');
+      e = node(nameTok, { t: 'Field', obj: e, name: nameTok.value });
+    }
+    return e;
+  }
+
   function parsePrefix() {
+    return parsePostfix(parsePrimary());
+  }
+
+  function parsePrimary() {
     const t = next();
     switch (t.type) {
       case 'num':
@@ -221,6 +292,7 @@ export function parse(tokens) {
           expectOp(')');
           return inner;
         }
+        if (t.value === '{') return parseRecord(t);
         if (t.value === '-') return node(t, { t: 'Unary', op: '-', expr: parseExpr(UNARY_PREC) });
         break;
       default:
@@ -231,12 +303,12 @@ export function parse(tokens) {
 
   function parseProgram() {
     const body = [];
-    const handlers = [];
     while (cur().type !== 'eof') {
-      if (isKw('when') || isKw('every')) handlers.push(parseHandler());
+      if (isKw('scene')) parseScene();
+      else if (isKw('when') || isKw('every')) handlers.push(parseHandler());
       else body.push(parseStmt());
     }
-    return { body, handlers };
+    return { body, handlers, scenes };
   }
 
   return parseProgram();

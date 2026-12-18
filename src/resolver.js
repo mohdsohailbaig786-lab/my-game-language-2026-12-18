@@ -16,6 +16,13 @@ export function resolve(prog, builtins) {
   const warn = (message, node) => warnings.push({ message, line: node.line, col: node.col });
   const taken = (name) => globals.has(name) || fns.has(name) || builtins.has(name);
 
+  // Scene names live in their own list. They are not variables, so "play" can be a scene and a value name.
+  const sceneByName = new Map();
+  for (const sc of prog.scenes) {
+    if (sceneByName.has(sc.name)) err(`The scene "${sc.name}" is written twice`, sc);
+    sceneByName.set(sc.name, sc);
+  }
+
   let globalCount = 0;
   for (const s of prog.body) {
     if (s.t === 'Let') {
@@ -86,6 +93,16 @@ export function resolve(prog, builtins) {
         s.ref = lookupVar(s.name, ctx, s, false);
         resolveExpr(s.value, ctx);
         return;
+      case 'SetField':
+        resolveExpr(s.obj, ctx);
+        resolveExpr(s.value, ctx);
+        return;
+      case 'Switch': {
+        const sc = sceneByName.get(s.name);
+        if (!sc) err(`There is no scene named "${s.name}"`, s, suggest(s.name, [...sceneByName.keys()]));
+        s.index = sc.index;
+        return;
+      }
       case 'Fn':
         return err('A "fn" can only be written at the top of the file, not inside a block', s);
       case 'If':
@@ -128,6 +145,12 @@ export function resolve(prog, builtins) {
       case 'Logic':
         resolveExpr(e.left, ctx);
         resolveExpr(e.right, ctx);
+        return;
+      case 'Record':
+        for (const f of e.fields) resolveExpr(f.value, ctx);
+        return;
+      case 'Field':
+        resolveExpr(e.obj, ctx);
         return;
       case 'Call': {
         for (const a of e.args) resolveExpr(a, ctx);
