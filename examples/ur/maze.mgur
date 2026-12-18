@@ -1,0 +1,257 @@
+// Maze runner: runner ko teen maze se guzarein. Har maze mein pehle sare peele gem jama karein,
+// phir hari exit tak pohanchein. Arrow keys ya touch wale buttons se ek ek qadam chalein.
+// Deewar rasta rokti hai. Ghost corridors mein upar neeche chalte hain. Agar ghost aap ko chhue,
+// to ek zindagi jaati hai aur aap maze ke shuru mein wapas jaate hain. 3 zindagiyan hain. Har gem 10 point,
+// aur har maze khatam karne par 50 point. Best score is device par save hota hai.
+// Enter dabayein ya touch karein to shuru ho, aur khel khatam hone ke baad phir se.
+
+rakho mazeColors = { w: "#334155", e: "#4ade80", g: "#0f172a", s: "#1e293b" }
+
+rakho map1 = sprite("wwwwwwwwww\nwsg.....gw\nw.wwwww.ww\nw.w...w..w\nw.w.w.w.ww\nw...w.wg.w\nww.ww.ww.w\nwg.....w.w\nw.wwww.w.w\nw.g....w.e\nwwwwwwwwww", mazeColors)
+rakho map2 = sprite("wwwwwwwwww\nwsg...w..w\nw.ww.ww.gw\nw....w...w\nwwww.w.w.w\nwg...w.g.w\nw.w.w...ww\nw.w.wwwg.w\nw.w......w\nw.wwwwww..\nwwwwwwwwwe", mazeColors)
+rakho map3 = sprite("wwwwwwwwww\nwsg.g.g..w\nw.wwww.w.w\nw.w..w...w\nwgw.ww.gww\nw..g.w..ww\nww.w.w...w\nw.wg.w.w.w\nw..w...wg.\nww.w.wgw..\nwwwwwwwwwe", mazeColors)
+
+rakho runnerPic = sprite("bbb\nbbb\n.b.", { b: "#60a5fa" })
+rakho ghostPic = sprite("ooo\nooo\no.o", { o: "#f87171" })
+
+rakho curMap = map1
+rakho level = 1
+rakho score = 0
+rakho lives = 3
+rakho finished = jhoot
+rakho player = { c: 1, r: 1 }
+rakho startC = 1
+rakho startR = 1
+rakho gems = newList()
+rakho ghosts = newList()
+
+// Ek ghost jodta hai. Woh column c, row r par shuru hota hai, aur har qadam par dc column aur dr row chalta hai.
+kaam addGhost(c, r, dc, dr) {
+  push(ghosts, { c: c, r: r, dc: dc, dr: dr })
+}
+
+// Maze number n tayyar karta hai: uski tasveer, gems, ghosts, aur runner shuru par.
+// Shuru ka khana tasveer mein roshan hai, aur gem us khane ka rang hai jo background jaisa hai.
+kaam loadLevel(n) {
+  level = n
+  agar n == 1 {
+    curMap = map1
+  }
+  agar n == 2 {
+    curMap = map2
+  }
+  agar n == 3 {
+    curMap = map3
+  }
+  gems = newList()
+  ghosts = newList()
+  dohrao r mein range(0, spriteHeight(curMap)) {
+    dohrao c mein range(0, spriteWidth(curMap)) {
+      agar tileAt(curMap, c, r) == "#0f172a" {
+        push(gems, { c: c, r: r, got: jhoot })
+      }
+      agar tileAt(curMap, c, r) == "#1e293b" {
+        startC = c
+        startR = r
+      }
+    }
+  }
+  player = { c: startC, r: startR }
+  agar n == 1 {
+    addGhost(3, 3, 1, 0)
+    addGhost(4, 7, -1, 0)
+  }
+  agar n == 2 {
+    addGhost(2, 3, 1, 0)
+    addGhost(6, 8, -1, 0)
+    addGhost(5, 6, 1, 0)
+  }
+  agar n == 3 {
+    addGhost(3, 3, 1, 0)
+    addGhost(4, 8, 1, 0)
+    addGhost(5, 1, 1, 0)
+  }
+  timerSet("ghost", 12)
+  timerSet("safe", 60)
+}
+
+// Abhi is maze mein kitne gem zameen par hain.
+kaam gemsLeft() {
+  rakho n = 0
+  dohrao gem mein gems {
+    agar nahi gem.got {
+      n = n + 1
+    }
+  }
+  wapas n
+}
+
+// Ek qadam (dc, dr) ki simt mein. Deewar qadam rokti hai. Gem par qadam rakhne se gem jama hota hai.
+// Sare gem jama hone ke baad exit par pohanchne se maze khatam hota hai.
+kaam stepTo(dc, dr) {
+  rakho nc = player.c + dc
+  rakho nr = player.r + dr
+  agar nahi (tileAt(curMap, nc, nr) == "#334155") {
+    player.c = nc
+    player.r = nr
+    dohrao gem mein gems {
+      agar nahi gem.got aur gem.c == nc aur gem.r == nr {
+        gem.got = sach
+        score = score + 10
+        sound("coin")
+      }
+    }
+    agar gemsLeft() == 0 aur tileAt(curMap, nc, nr) == "#4ade80" {
+      finishLevel()
+    }
+  }
+}
+
+// Maze khatam: 50 point, phir agla maze, ya teesre maze ke baad khel ka anjaam.
+kaam finishLevel() {
+  score = score + 50
+  sound("win")
+  agar level == 3 {
+    finished = sach
+  } warna {
+    loadLevel(level + 1)
+  }
+}
+
+// Har ghost apni corridor mein ek qadam chalta hai. Deewar aane par wo palat jaata hai.
+kaam moveGhosts() {
+  dohrao ghost mein ghosts {
+    rakho nc = ghost.c + ghost.dc
+    rakho nr = ghost.r + ghost.dr
+    agar tileAt(curMap, nc, nr) == "#334155" {
+      ghost.dc = 0 - ghost.dc
+      ghost.dr = 0 - ghost.dr
+    } warna {
+      ghost.c = nc
+      ghost.r = nr
+    }
+  }
+}
+
+// Ghost runner ke khane par ho to ek zindagi jaati hai, aur runner shuru par wapas jaata hai.
+// Takrane ke baad runner 60 frame tak mehfooz rehta hai, taake ek hi ghost bahut zindagiyan na le.
+kaam checkHits() {
+  dohrao ghost mein ghosts {
+    agar timerDone("safe") aur ghost.c == player.c aur ghost.r == player.r {
+      lives = lives - 1
+      player = { c: startC, r: startR }
+      timerSet("safe", 60)
+      sound("hit")
+    }
+  }
+}
+
+kaam draw() {
+  clear("#0f172a")
+  drawSprite(curMap, 0, 40, 32)
+  dohrao gem mein gems {
+    agar nahi gem.got {
+      circle(gem.c * 32 + 16, 40 + gem.r * 32 + 16, 6, "#fde047")
+    }
+  }
+  dohrao ghost mein ghosts {
+    drawSprite(ghostPic, ghost.c * 32 + 4, 40 + ghost.r * 32 + 4, 8)
+  }
+  drawSprite(runnerPic, player.c * 32 + 4, 40 + player.r * 32 + 4, 8)
+  text("Level " + level + "  Score " + score + "  Lives " + lives + "  Gems " + gemsLeft(), 8, 26, "white")
+}
+
+manzar title {
+  dakhil {
+  }
+  har frame {
+    clear("#0f172a")
+    text("Maze Runner", 100, 130, "white")
+    text("Arrow keys ya touch se chalayein", 30, 170, "white")
+    text("Sare gem jama karke exit lein", 30, 195, "white")
+    text("Ghost se ek zindagi jaati hai", 40, 220, "white")
+    text("Enter ya touch karein to shuru", 35, 260, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar play {
+  dakhil {
+    score = 0
+    lives = 3
+    finished = jhoot
+    loadLevel(1)
+  }
+  jab key "ArrowLeft" {
+    stepTo(-1, 0)
+  }
+  jab key "ArrowRight" {
+    stepTo(1, 0)
+  }
+  jab key "ArrowUp" {
+    stepTo(0, -1)
+  }
+  jab key "ArrowDown" {
+    stepTo(0, 1)
+  }
+  har frame {
+    agar timerDone("ghost") {
+      moveGhosts()
+      timerSet("ghost", 12)
+    }
+    checkHits()
+    draw()
+    agar lives <= 0 {
+      badlo over
+    }
+    agar finished {
+      badlo won
+    }
+  }
+}
+
+manzar won {
+  dakhil {
+    saveBest(score)
+    sound("win")
+  }
+  har frame {
+    clear("#0f172a")
+    text("Teeno maze clear", 90, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch karein, phir khelein", 25, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar over {
+  dakhil {
+    saveBest(score)
+    sound("over")
+    shake(6)
+  }
+  har frame {
+    clear("#0f172a")
+    text("Game over", 100, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch karein, phir khelein", 25, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
