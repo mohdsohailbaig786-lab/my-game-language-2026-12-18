@@ -57,6 +57,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `sin(n)`, `cos(n)`: radian mein.
 - `pow(a, b)`: `a` ko `b` ki power tak. `pow(2, 10)` ka matlab 1024.
 - `lerp(a, b, t)`: `a` aur `b` ke beech ka point. `t` 0 par `a`, 1 par `b` hota hai. `t` 0.5 ho to beech mein.
+- `atan2(y, x)`: point (x, y) ka angle radian mein, `-pi` se `pi` tak. Game mein direction nikalne ke liye.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

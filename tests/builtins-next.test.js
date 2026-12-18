@@ -41,3 +41,7 @@ test('pow gives a number raised to a power', () => {
 test('lerp gives the point between two numbers, t from 0 to 1', () => {
   assert.deepEqual(printedBoth('print(lerp(0, 10, 0.25))\nprint(lerp(2, 4, 1))\nprint(lerp(2, 4, 0))\n'), ['2.5', '4', '2']);
 });
+
+test('atan2 gives the angle of a point, in radians', () => {
+  assert.deepEqual(printedBoth('print(round(atan2(1, 0) * 100))\nprint(round(atan2(0, -1) * 100))\nprint(round(atan2(-1, 0) * 100))\n'), ['157', '314', '-157']);
+});
