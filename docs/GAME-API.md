@@ -60,6 +60,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `atan2(y, x)`: point (x, y) ka angle radian mein, `-pi` se `pi` tak. Game mein direction nikalne ke liye.
 - `wrap(v, lo, hi)`: `v` ko `lo` aur `hi` ke beech ghuma deta hai. `wrap(12, 0, 10)` ka matlab 2. `hi` `lo` se bada hona chahiye.
 - `upper(s)`: text ko bade (capital) letters mein. `upper("abc")` ka matlab "ABC".
+- `lower(s)`: text ko chhote letters mein. `lower("MiRzA")` ka matlab "mirza".
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

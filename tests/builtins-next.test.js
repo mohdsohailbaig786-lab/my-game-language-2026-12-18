@@ -55,3 +55,7 @@ test('wrap keeps a number inside a range by going round, and refuses a range tha
 test('upper turns a text into capitals', () => {
   assert.deepEqual(printedBoth('print(upper("abc"))\n'), ['ABC']);
 });
+
+test('lower turns a text into small letters', () => {
+  assert.deepEqual(printedBoth('print(lower("MiRzA"))\n'), ['mirza']);
+});
