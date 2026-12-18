@@ -97,3 +97,8 @@ test('hint: "++" and "--" at the end of a line say to write the change out', () 
   assert.match(errorFor('let a = 1\na--\n'), /Mirza has no "--"\. To change a value by one, write it out: name = name - 1 \(line 2, column 2\)/);
   assert.match(errorFor('rakho a = 1\na++\n', 'ur'), /Mirza mein "\+\+" nahi hota\. Value ek se badalne ke liye likhein: naam = naam \+ 1 \(line 2, column 2\)/);
 });
+
+test('hint: "<>" says to use "!=" for not equal, in both languages', () => {
+  assert.match(errorFor('let a = 1\nif a <> 2 { print(a) }\n'), /Mirza has no "<>"\. To say not equal, use "!=" \(line 2, column 6\)/);
+  assert.match(errorFor('rakho a = 1\nagar a <> 2 { likho(a) }\n', 'ur'), /"<>" Mirza mein nahi hota\. Barabar na ho to "!=" likhein \(line 2, column 8\)/);
+});

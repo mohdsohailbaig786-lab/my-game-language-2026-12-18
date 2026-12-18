@@ -104,6 +104,9 @@ export function lex(src, dialect = 'en') {
       const op = src[i];
       throw new MgError({ en: `Mirza has no "${op}${op}". To change a value by one, write it out: name = name ${op} 1`, ur: `Mirza mein "${op}${op}" nahi hota. Value ek se badalne ke liye likhein: naam = naam ${op} 1` }, { line, col });
     }
+    if (src.startsWith('<>', i)) {
+      throw new MgError({ en: 'Mirza has no "<>". To say not equal, use "!="', ur: '"<>" Mirza mein nahi hota. Barabar na ho to "!=" likhein' }, { line, col });
+    }
     const two = src.substr(i, 2);
     if (TWO_CHAR.includes(two)) {
       tokens.push({ type: 'op', value: two, text: two, line, col });
