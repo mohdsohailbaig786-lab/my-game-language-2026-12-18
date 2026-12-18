@@ -71,3 +71,8 @@ test('sum adds up a list of numbers, and refuses a list with a text in it', () =
 test('reverse turns a list round, in place', () => {
   assert.deepEqual(printedBoth(`${L('xs', ['1', '2', '3'])}\nreverse(xs)\nprint(at(xs, 0))\nprint(size(xs))\n`), ['3', '3']);
 });
+
+test('pickRandom gives one value from the list, and refuses an empty list', () => {
+  assert.deepEqual(printedBoth(`${L('xs', ['7'])}\nprint(pickRandom(xs))\n`), ['7']);
+  assert.ok(errorOf('print(pickRandom(newList()))\n').includes('"pickRandom" needs a list with at least one value'));
+});

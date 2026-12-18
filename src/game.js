@@ -202,6 +202,12 @@ const DEFS = [
   ['reverse', 'l', (g, l) => {
     l.reverse();
   }],
+  ['pickRandom', 'l', (g, l) => {
+    if (l.length === 0) {
+      throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });
+    }
+    return l[Math.floor(g.random() * l.length)];
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));
