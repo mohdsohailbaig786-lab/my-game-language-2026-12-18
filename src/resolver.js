@@ -55,14 +55,14 @@ export function resolve(prog, builtins) {
       const b = ctx.scopes[i].get(name);
       if (b) {
         if (read) b.used = true;
-        return { kind: 'local', slot: b.slot };
+        return { kind: 'local', slot: b.slot, constant: !!b.node.constant };
       }
     }
     const g = globals.get(name);
     if (g) {
       if (ctx.top && !g.declared) err({ en: `"${name}" is used before it is set`, ur: `"${name}" set hone se pehle use ho raha hai` }, node);
       if (read) g.used = true;
-      return { kind: 'global', index: g.index };
+      return { kind: 'global', index: g.index, constant: !!g.node.constant };
     }
     return err({ en: `"${name}" is not defined`, ur: `"${name}" pehle define nahi hua` }, node, suggest(name, visibleNames(ctx)));
   }
@@ -91,6 +91,9 @@ export function resolve(prog, builtins) {
       }
       case 'Assign':
         s.ref = lookupVar(s.name, ctx, s, false);
+        if (s.ref.constant) {
+          err({ en: `"${s.name}" is a constant (set with "const") and cannot get a new value`, ur: `"${s.name}" pakka (const) hai, is ki value nayi nahi ho sakti` }, s);
+        }
         resolveExpr(s.value, ctx);
         return;
       case 'SetField':

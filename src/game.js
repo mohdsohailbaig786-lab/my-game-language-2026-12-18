@@ -120,6 +120,7 @@ const DEFS = [
   ['min', 'nn', (g, a, b) => Math.min(a, b)],
   ['max', 'nn', (g, a, b) => Math.max(a, b)],
   ['abs', 'n', (g, v) => Math.abs(v)],
+  ['sign', 'n', (g, v) => (v > 0 ? 1 : v < 0 ? -1 : 0)],
   ['distance', 'nnnn', (g, ax, ay, bx, by) => Math.hypot(ax - bx, ay - by)],
   ['inside', 'nnnnnn', (g, px, py, x, y, w, h) => px >= x && px < x + w && py >= y && py < y + h],
   ['timerSet', 'sn', (g, name, frames) => g.timerSet(name, frames)],

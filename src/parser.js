@@ -168,6 +168,13 @@ export function parse(tokens) {
           expectOp('=');
           return node(t, { t: 'Let', name: nameTok.value, init: parseExpr(0) });
         }
+        // const is a let whose name can never get a new value with "=" (the resolver checks that).
+        case 'const': {
+          next();
+          const nameTok = expectId({ en: 'a name after "const"', ur: 'pakka ke baad ek naam' });
+          expectOp('=');
+          return node(t, { t: 'Let', name: nameTok.value, init: parseExpr(0), constant: true });
+        }
         case 'fn':
           return parseFn();
         case 'if':

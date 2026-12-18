@@ -25,6 +25,7 @@ import './portal-page.test.js';
 import './zip.test.js';
 import './portalcheck.test.js';
 import './storetext.test.js';
+import './const-sign.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);
