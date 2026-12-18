@@ -118,3 +118,8 @@ test('hint: null, nil, None and undefined are not Mirza words, and the hint says
   assert.match(errorFor('let a = None\n'), /"None" is not a Mirza word/);
   assert.match(errorFor('rakho a = nil\n', 'ur'), /"nil" Mirza ka lafz nahi hai\. Mirza mein khali value nahi hoti, jaise 0 ya "" likhein \(line 1, column 11\)/);
 });
+
+test('hint: "var" is not Mirza, the hint says to use let (English and Roman Urdu)', () => {
+  assert.ok(errorFor('var a = 1\n').endsWith('Mirza has no "var". To keep a value, write: let name = value (line 1, column 1)'));
+  assert.ok(errorFor('var a = 1\n', 'ur').endsWith('Mirza mein "var" nahi hota. Value rakhne ke liye likhein: rakho naam = value (line 1, column 1)'));
+});

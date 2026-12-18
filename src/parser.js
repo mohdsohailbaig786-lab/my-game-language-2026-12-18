@@ -6,6 +6,11 @@ import { MgError } from './errors.js';
 const PREC = { or: 1, and: 2, '==': 3, '!=': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
 const UNARY_PREC = 7;
 
+// Words a line may start with in other languages. Each one gives the Mirza way instead.
+const OTHER_LANGUAGE_WORDS = new Map([
+  ['var', { en: 'Mirza has no "var". To keep a value, write: let name = value', ur: 'Mirza mein "var" nahi hota. Value rakhne ke liye likhein: rakho naam = value' }],
+]);
+
 export function parse(tokens) {
   let p = 0;
   let loopCount = 0;
@@ -224,6 +229,8 @@ export function parse(tokens) {
       next();
       return node(expr, { t: 'SetField', obj: expr.obj, name: expr.name, value: parseExpr(0) });
     }
+    const otherWord = expr.t === 'Var' ? OTHER_LANGUAGE_WORDS.get(expr.name) : (expr.t === 'Field' && expr.obj.t === 'Var' ? OTHER_LANGUAGE_WORDS.get(expr.obj.name) : null);
+    if (otherWord) fail(otherWord, expr.t === 'Var' ? expr : expr.obj);
     if (expr.t !== 'Call') {
       fail({ en: 'Only a function call can stand alone on a line. To keep a value, use "let" or "name = value"', ur: 'Line par sirf function ka call akela ho sakta hai. Value rakhne ke liye "rakho" ya "naam = value" likhein' }, t);
     }
