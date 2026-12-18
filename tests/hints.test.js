@@ -172,3 +172,8 @@ test('hint: "map" is not Mirza, the hint says to use a for loop and push (Englis
   assert.ok(errorFor('let a = map(1, 2)\n').endsWith('Mirza has no "map". To make a new list from another list, use a for loop and push (line 1, column 9)'));
   assert.ok(errorFor('rakho a = map(1, 2)\n', 'ur').endsWith('Mirza mein "map" nahi hota. Nayi list banane ke liye dohrao aur push use karein (line 1, column 11)'));
 });
+
+test('hint: "filter" is not Mirza, the hint says to use a for loop with if and push (English and Roman Urdu)', () => {
+  assert.ok(errorFor('let a = filter(1, 2)\n').endsWith('Mirza has no "filter". To keep only some items, use a for loop with if and push (line 1, column 9)'));
+  assert.ok(errorFor('rakho a = filter(1, 2)\n', 'ur').endsWith('Mirza mein "filter" nahi hota. Kuch items chunne ke liye dohrao aur agar ke saath push use karein (line 1, column 11)'));
+});
