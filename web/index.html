@@ -41,6 +41,8 @@
       ['Snake (Roman Urdu)', 'ur/snake.mgur', 'ur'],
       ['Dodge (English)', 'dodge.mg', 'en'],
       ['Dodge (Roman Urdu)', 'ur/dodge.mgur', 'ur'],
+      ['Shooter (English)', 'shooter.mg', 'en'],
+      ['Shooter (Roman Urdu)', 'ur/shooter.mgur', 'ur'],
     ];
     const src = document.getElementById('src');
     const pick = document.getElementById('pick');
@@ -93,13 +95,17 @@
       stopLoop = null;
     }
 
-    const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'];
+    const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Space'];
+    // The browser calls the space bar ' ', but the program calls it "Space".
+    const keyName = (e) => (e.key === ' ' ? 'Space' : e.key);
     window.addEventListener('keydown', (e) => {
       if (!current) return;
-      if (KEYS.includes(e.key)) { e.preventDefault(); current.game.press(e.key); }
+      const name = keyName(e);
+      if (KEYS.includes(name)) { e.preventDefault(); current.game.press(name); }
     });
     window.addEventListener('keyup', (e) => {
-      if (current && KEYS.includes(e.key)) current.game.release(e.key);
+      const name = keyName(e);
+      if (current && KEYS.includes(name)) current.game.release(name);
     });
     const pointer = (e, down) => {
       if (!current) return;

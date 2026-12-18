@@ -11,11 +11,27 @@
 - Dodge ke tests: title, steering, screen badalna, meteor takrana aur score, restart, record aur replay, dono dialects ka barabar hona
 - Snake ke tests: steering, khana khane par lamba hona aur score, deewar aur apne aap se takrana, record aur replay, aur dono dialects ka barabar hona
 - Tests: `npm test` (lexer, parser, runtime, game API, replay, loops, snake aur dodge in dono dialects)
-- Browser playground page (`web/index.html`)
+- Browser playground page (`web/index.html`), Space key ke saath
+- Records: `{ x: 1, y: 2 }`, field padhna aur likhna, galat field par "Did you mean" ka hint
+- Scenes: `scene`, `enter`, `every frame`, `when key`, `when touch`, aur `switch` se screen badalna (English `scene/enter/switch`, Roman Urdu `manzar/dakhil/badlo`)
+- Standard helpers: `clamp`, `min`, `max`, `abs`, `distance`, `inside`, aur timers (`timerSet`, `timerLeft`, `timerDone`), `currentScene`
+- Sprites: text ki grid se (`sprite`, `drawSprite`, `spriteWidth`, `spriteHeight`, `tileAt`)
+- Named sounds: `sound("coin")` jaise 8 tayyar effects, galat naam par friendly error
+- Shooter example (English aur Roman Urdu): title, khel, game over, lives, best score, cooldown, aur record/replay
+- Tests ab 186 hain (`npm test`), jin mein shooter dono dialects mein chalta hai
 
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - JavaScript mein compile karne wala backend, aur uske differential tests
-- Particles aur scenes (timers ke liye abhi `frameCount()` use karein)
+- Particles (screen par chhote dhabbe)
 - Asli browser, phone aur frame rate par test (abhi sirf headless test hua hai)
+- Sound ko asli speaker par sunna (abhi sirf oscillator ke calls test hote hain)
 - Roman Urdu ke error messages (abhi English mein hain)
+
+## Agla kaam
+
+1. Particles ka chhota sa system, scene ke andar
+2. Sprites ko animation frames dena (ek sprite ke do ya zyada frames)
+3. Roman Urdu ke error messages
+4. Asli browser mein playground ka test (game chalna, Space, awaaz)
+5. Frame rate ka measurement aur bade games ke liye budget ka hisaab

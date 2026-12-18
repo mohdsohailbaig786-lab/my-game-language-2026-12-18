@@ -26,6 +26,8 @@ every frame {
 - `examples/ur/snake.mgur`: wahi snake game, Roman Urdu keywords aur naamon mein.
 - `examples/dodge.mg`: ulkaen upar se girti hain, jahaaz ko bachana hai. Title, khel aur khatam screens hain. `for` loop, `range`, `frameCount` aur saved best score ka istemal hai.
 - `examples/ur/dodge.mgur`: wahi dodge game, Roman Urdu mein.
+- `examples/shooter.mg`: space shooter. Jahaz neeche se goli chalata hai, dushman jahaz upar se aate hain. Records, scenes (title, khel, game over), sprites, sounds, timers aur saved best score ka istemal hai.
+- `examples/ur/shooter.mgur`: wahi shooter game, Roman Urdu mein.
 
 ## Kaise chalayein
 
@@ -41,9 +43,9 @@ Mirza ke saath keyword badalne ke liye `src/keywords.js` dekhein. Naam badalne k
 
 ## Kya ban chuka hai aur kya nahi
 
-Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), `for` loop aur `range`, `frameCount`, record aur replay, aur do dialects.
+Ban chuka hai: lexer, parser, resolver (naam aur typo ke "Did you mean" ke saath), bytecode compiler, stack VM jis mein har run ka step budget hai, game API (drawing, keys, pointer, seeded random, save hua best score, beep, shake), `for` loop aur `range`, `frameCount`, record aur replay, aur do dialects. Naya: records (`{ x: 1, y: 2 }`, field ke saath), scenes (`scene`, `enter`, `every frame`, `when key`, `switch`), standard helpers (`clamp`, `distance`, `inside`, timers), text ki grid se sprites (`sprite`, `drawSprite`, `tileAt`), aur named sounds (`sound("coin")`).
 
-Abhi nahi hai: JavaScript mein compile karne wala backend, particles, scenes, asli browser ya phone par test, frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
+Abhi nahi hai: JavaScript mein compile karne wala backend, particles, asli browser ya phone par test, frame rate ka measurement. Tafseeli list `docs/ROADMAP.md` mein hai.
 
 ## Docs
 

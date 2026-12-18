@@ -1,0 +1,188 @@
+// Space shooter: dushman jahaz upar se neeche aate hain, aur neeche wala aap ka jahaz unhe goli maarta hai.
+// Arrow keys ya drag se chalayein. Space dabaye rakhein, ya ungli rakhein, to goli chalti hai.
+// Har jahaz tabah karne par 10 point. 3 zindagiyan hain. Jo jahaz neeche pohanche, ya aap ke jahaz se takraye,
+// wo ek zindagi le jata hai. Best score is device par save hota hai.
+// Enter dabayein ya touch karein to shuru ho, aur game over ke baad phir se.
+
+rakho shipPic = sprite("..a..\n.aaa.\naaaaa\na.a.a", { a: "#4ade80" })
+rakho enemyPic = sprite("bbbbb\nb.b.b\nbbbbb\n.b.b.", { b: "#f87171" })
+rakho bulletPic = sprite("y\ny\ny", { y: "#fde047" })
+
+rakho player = { x: 144, y: 360 }
+rakho enemies = newList()
+rakho bullets = newList()
+rakho score = 0
+rakho lives = 3
+
+// Naya khel shuru karta hai: koi jahaz nahi, koi goli nahi, teen zindagiyan.
+kaam reset() {
+  player.x = 144
+  enemies = newList()
+  bullets = newList()
+  score = 0
+  lives = 3
+  timerSet("spawn", 30)
+  timerSet("reload", 0)
+}
+
+// Jahaz arrow keys se chalta hai, ya ungli ke saath chalta hai. Screen se bahar nahi jaata.
+kaam moveShip() {
+  agar keyDown("ArrowLeft") {
+    player.x = player.x - 5
+  }
+  agar keyDown("ArrowRight") {
+    player.x = player.x + 5
+  }
+  agar pointerDown() {
+    player.x = pointerX() - 10
+  }
+  player.x = clamp(player.x, 0, 300)
+}
+
+// Space ya dabi hui ungli ek goli chalati hai, har 12 frame mein ek se zyada nahi.
+kaam fire() {
+  agar (keyDown("Space") ya pointerDown()) aur timerDone("reload") {
+    push(bullets, { x: player.x + 9, y: player.y - 6, alive: sach })
+    timerSet("reload", 12)
+    sound("shoot")
+  }
+}
+
+// Spawn timer khatam ho to upar se naya jahaz aata hai. Score zyada ho to jahaz jaldi aate hain.
+kaam spawn() {
+  agar timerDone("spawn") {
+    push(enemies, { x: randInt(0, 304), y: -12, alive: sach })
+    timerSet("spawn", max(15, 40 - score))
+  }
+}
+
+// Goliyan upar jaati hain. Jo goli screen ke upar nikal jaye, wo khatam.
+kaam moveBullets() {
+  dohrao b mein bullets {
+    b.y = b.y - 8
+    agar b.y < -10 {
+      b.alive = jhoot
+    }
+  }
+}
+
+// Jahaz neeche jaate hain, aur score barhne ke saath thoda tez. Neeche pohanchne par ek zindagi jaati hai.
+kaam moveEnemies() {
+  rakho speed = 1 + score / 40
+  dohrao e mein enemies {
+    e.y = e.y + speed
+    agar e.y > 400 {
+      e.alive = jhoot
+      lives = lives - 1
+      sound("hit")
+    }
+  }
+}
+
+// Goli jahaz se takrae to dono khatam, aur 10 point. Jahaz aap ke jahaz se takraye to ek zindagi jaati hai.
+kaam collide() {
+  dohrao e mein enemies {
+    dohrao b mein bullets {
+      agar e.alive aur b.alive aur hit(b.x, b.y, 2, 6, e.x, e.y, 15, 12) {
+        e.alive = jhoot
+        b.alive = jhoot
+        score = score + 10
+        sound("explode")
+      }
+    }
+    agar e.alive aur hit(player.x, player.y, 20, 16, e.x, e.y, 15, 12) {
+      e.alive = jhoot
+      lives = lives - 1
+      sound("hit")
+    }
+  }
+}
+
+// Khatam ho chuke jahaz aur goliyan list se nikal deta hai, taake lists chhoti rahein.
+kaam tidy() {
+  rakho keepE = newList()
+  dohrao e mein enemies {
+    agar e.alive {
+      push(keepE, e)
+    }
+  }
+  enemies = keepE
+  rakho keepB = newList()
+  dohrao b mein bullets {
+    agar b.alive {
+      push(keepB, b)
+    }
+  }
+  bullets = keepB
+}
+
+kaam draw() {
+  clear("#0f172a")
+  dohrao e mein enemies {
+    drawSprite(enemyPic, e.x, e.y, 3)
+  }
+  dohrao b mein bullets {
+    drawSprite(bulletPic, b.x, b.y, 2)
+  }
+  drawSprite(shipPic, player.x, player.y, 4)
+  text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
+  text("Zindagi " + lives, 8, 40, "white")
+}
+
+manzar title {
+  dakhil {
+  }
+  har frame {
+    clear("#0f172a")
+    text("Space Shooter", 90, 150, "white")
+    text("Arrow keys ya drag se chalayein", 30, 190, "white")
+    text("Space ya ungli rakhein to goli chalegi", 16, 215, "white")
+    text("Enter ya touch karein to shuru", 45, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar play {
+  dakhil {
+    reset()
+  }
+  har frame {
+    moveShip()
+    fire()
+    spawn()
+    moveBullets()
+    moveEnemies()
+    collide()
+    tidy()
+    draw()
+    agar lives <= 0 {
+      badlo over
+    }
+  }
+}
+
+manzar over {
+  dakhil {
+    saveBest(score)
+    sound("over")
+    shake(6)
+  }
+  har frame {
+    clear("#0f172a")
+    text("Game over", 100, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch karein, phir khelein", 25, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
