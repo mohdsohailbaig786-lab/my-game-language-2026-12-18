@@ -107,6 +107,9 @@ const DEFS = [
     return out;
   }],
   ['frameCount', '', (g) => g.frames],
+  // Portal events: they only tell the page's hooks something; the game itself does not change.
+  ['reportGameOver', 'n', (g, score) => g.gameOver(score)],
+  ['adBreak', '', (g) => g.requestAdBreak()],
   ['burst', 'nnsnn', (g, x, y, color, count, life) => g.burst(x, y, color, count, life)],
   ['particleCount', '', (g) => g.particles.length],
   ['_loopSize', 'a', (g, v) => {
@@ -154,6 +157,7 @@ export class Game {
     audioCtor = null,
     onPrint = null,
     muted = false,
+    hooks = null,
   } = {}) {
     this.ctx = ctx;
     this.width = width;
@@ -178,6 +182,18 @@ export class Game {
     this.sprites = []; // sprites made by sprite(), numbered from 0
     this.particles = []; // dots made by burst(), alive until their life runs out
     this.vm = null;
+    this.hooks = hooks; // portal hooks (see web/portal.js): gameOver(score), adBreak(done)
+    this.adRequested = false; // set by adBreak(); the loop takes it and shows the ad break
+  }
+
+  // The game reports that it is over. Only the page's hook reacts; the game logic is the same.
+  gameOver(score) {
+    if (this.hooks && typeof this.hooks.gameOver === 'function') this.hooks.gameOver(score);
+  }
+
+  // The game asks for a natural break (for example between levels). The loop pauses for it.
+  requestAdBreak() {
+    this.adRequested = true;
   }
 
   addSprite(grid, palette) {
@@ -472,15 +488,18 @@ export class Game {
 // Browser loop: runs fixed steps against the screen clock. Returns a stop function.
 // While isPaused() is true no steps run, and the time that passes is not counted, so the
 // game carries on from the same frame when it is resumed.
-export function startLoop(game, { onError = () => {}, isPaused = () => false } = {}) {
+// onAdBreak(done) runs when the game called adBreak(). The steps stop until done() is called
+// (at once if the page has nothing to show), and the time in between is not counted.
+export function startLoop(game, { onError = () => {}, isPaused = () => false, onAdBreak = null } = {}) {
   let last = null;
   let acc = 0;
   let id = null;
   let running = true;
+  let adHold = false;
   const frame = (now) => {
     if (!running) return;
     if (last === null) last = now;
-    if (isPaused()) {
+    if (isPaused() || adHold) {
       last = now;
       acc = 0;
       id = requestAnimationFrame(frame);
@@ -497,6 +516,17 @@ export function startLoop(game, { onError = () => {}, isPaused = () => false } =
       running = false;
       onError(err);
       return;
+    }
+    if (game.adRequested) {
+      game.adRequested = false;
+      if (onAdBreak) {
+        adHold = true;
+        try {
+          onAdBreak(() => { adHold = false; });
+        } catch {
+          adHold = false;
+        }
+      }
     }
     id = requestAnimationFrame(frame);
   };

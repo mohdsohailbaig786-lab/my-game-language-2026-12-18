@@ -202,6 +202,7 @@ scene win {
 scene over {
   enter {
     saveBest(score)
+    reportGameOver(score)
     sound("over")
     shake(6)
   }

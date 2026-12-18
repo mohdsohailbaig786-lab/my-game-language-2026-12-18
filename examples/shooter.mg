@@ -171,6 +171,7 @@ scene play {
 scene over {
   enter {
     saveBest(score)
+    reportGameOver(score)
     sound("over")
     shake(6)
   }

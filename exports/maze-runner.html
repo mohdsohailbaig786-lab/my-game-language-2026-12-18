@@ -2,25 +2,43 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mirza-portal" content="generic">
 <title>Maze Runner</title>
 <style>
-  body { font-family: system-ui, sans-serif; background: #0b1220; color: #e5e7eb; margin: 0; padding: 12px; }
-  h1 { font-size: 20px; margin: 4px 0 10px; }
-  canvas { background: #0f172a; border: 1px solid #374151; touch-action: none; max-width: 100%; height: auto; display: block; }
-  button { font-size: 16px; padding: 8px 12px; margin: 0 6px 6px 0; min-width: 44px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e5e7eb; font-family: system-ui, sans-serif; touch-action: manipulation; }
+  body { padding: 8px; box-sizing: border-box; }
+  h1 { font-size: 18px; margin: 2px 0 8px; }
+  canvas#screen { display: block; margin: 0 auto; width: min(100%, calc(max(100vh - 190px, 120px) * 0.8), 480px); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; }
+  #pad { text-align: center; }
+  button { font-size: 16px; padding: 8px 12px; margin: 4px 4px 0 0; min-width: 44px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
   #status { color: #fde047; font: 14px monospace; min-height: 18px; margin-top: 6px; }
-  #msg { white-space: pre-wrap; font: 13px monospace; min-height: 40px; margin-top: 8px; color: #fca5a5; }
-  #out { white-space: pre-wrap; font: 13px monospace; color: #a7f3d0; }
+  #msg { white-space: pre-wrap; font: 13px monospace; min-height: 20px; margin-top: 8px; color: #fca5a5; }
+  #out { white-space: pre-wrap; font: 13px monospace; color: #a7f3d0; max-height: 80px; overflow: auto; }
+  #boot { color: #93c5fd; font: 14px monospace; margin-top: 12px; }
+  noscript p { color: #fca5a5; }
 </style>
 </head>
 <body>
 <h1>Maze Runner</h1>
+<noscript><p>Is game ko chalane ke liye JavaScript on karein. / Turn on JavaScript to play this game.</p></noscript>
+<div id="boot">Game load ho raha hai. Agar yeh message na hate, page reload karein.</div>
 <canvas id="screen" width="320" height="400"></canvas>
 <div id="pad"></div>
 <div id="status"></div>
 <div id="msg"></div>
 <div id="out"></div>
+<script id="portal-hooks">
+// Portal hook layer. Nothing here is required, and no portal SDK is included in this file.
+// If your portal needs its SDK, add the SDK tag yourself and call its functions from these hooks.
+// With nothing set, the game behaves exactly the same.
+window.MirzaHooks = {
+  // gameplayStart() {},
+  // gameplayStop() {},
+  // gameOver(score) {},
+  // adBreak(done) { /* show the ad, then call done() when it ends or is skipped */ },
+};
+</script>
 <script>
 (function () {
 "use strict";
@@ -376,6 +394,192 @@ function playTones(audio, tones, volume = 0.12) {
 
 return { SOUNDS, soundNames, playTones };
 })();
+const M_portal_js = (function () {
+
+// Browser helpers for the single-file page, used when a game is put on a web portal:
+//  - safeStorage: saved settings and best score. Uses localStorage when the browser allows it,
+//    and keeps values in memory when it does not (blocked storage in an iframe, full storage).
+//  - createHooks: the portal hook layer. It calls the page's own functions (window.MirzaHooks)
+//    for gameplay start and stop, game over, and ad breaks. With nothing set, every hook does
+//    nothing. A hook that throws never stops the game.
+//  - createAudioGate: sound starts only after the first tap, click or key press on the page.
+//  - watchFocus: tells the page when the tab or the frame is left, so the game can pause.
+// This file has no imports, so the page can include it as it is (see bundle.js).
+
+// Keys the page takes over: the game keys, plus keys that would scroll or jump the page.
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Space'];
+const PAGE_KEYS = ['PageUp', 'PageDown', 'Home', 'End'];
+
+// How long an ad break may hold the game if the page never says it is done (milliseconds).
+const AD_MAX_MS = 60000;
+
+// Names the hook object may have. Anything else is ignored.
+const HOOK_NAMES = ['gameplayStart', 'gameplayStop', 'gameOver', 'adBreak'];
+
+// Storage kept in this page only. Lasts until the page is closed.
+function memoryStorage() {
+  const data = new Map();
+  return {
+    kind: 'memory',
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => { data.set(k, String(v)); },
+    removeItem: (k) => { data.delete(k); },
+  };
+}
+
+// The browser's localStorage when it works. If reading or writing fails (or the browser blocks
+// storage), values go to memory instead, and the game keeps running with the same API.
+function safeStorage(win) {
+  const mem = new Map();
+  let ls = null;
+  try {
+    const real = win ? win.localStorage : null;
+    if (real) {
+      real.setItem('__mirza_probe__', '1');
+      real.removeItem('__mirza_probe__');
+      ls = real;
+    }
+  } catch {
+    ls = null;
+  }
+  if (!ls) return memoryStorage();
+  return {
+    kind: 'local',
+    getItem(k) {
+      if (mem.has(k)) return mem.get(k);
+      try {
+        return ls.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    setItem(k, v) {
+      try {
+        ls.setItem(k, String(v));
+        mem.delete(k);
+      } catch {
+        mem.set(k, String(v));
+      }
+    },
+    removeItem(k) {
+      mem.delete(k);
+      try {
+        ls.removeItem(k);
+      } catch {
+        // nothing else to clear
+      }
+    },
+  };
+}
+
+// source: the object the page's hook block sets (window.MirzaHooks), or null.
+// schedule(fn, ms) is used for the ad-break timeout; it defaults to setTimeout.
+function createHooks(source, schedule = (fn, ms) => setTimeout(fn, ms)) {
+  const fnOf = (name) => (source && HOOK_NAMES.includes(name) && typeof source[name] === 'function' ? source[name] : null);
+  const call = (name, ...args) => {
+    const f = fnOf(name);
+    if (!f) return;
+    try {
+      f.apply(source, args);
+    } catch {
+      // A broken portal hook must not stop the game. The game simply goes on.
+    }
+  };
+  return {
+    gameplayStart: () => call('gameplayStart'),
+    gameplayStop: () => call('gameplayStop'),
+    gameOver: (score) => call('gameOver', score),
+    // done() ends the break. It is called by the page's hook when the ad is over, skipped or
+    // failed. If the page never calls it, the game goes on after AD_MAX_MS.
+    adBreak(done) {
+      const f = fnOf('adBreak');
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        done();
+      };
+      if (!f) {
+        finish();
+        return;
+      }
+      schedule(finish, AD_MAX_MS);
+      try {
+        f.call(source, finish);
+      } catch {
+        finish();
+      }
+    },
+  };
+}
+
+// Audio waits for the first user gesture. The game sees a constructor: until unlock() is called,
+// making a context throws, and the game's sound calls then stay quiet (they already catch errors).
+function createAudioGate(Ctor) {
+  let unlocked = false;
+  let made = null;
+  function GatedAudio() {
+    if (!unlocked || typeof Ctor !== 'function') throw new Error('audio waits for a tap');
+    if (!made) made = new Ctor();
+    return made;
+  }
+  return {
+    Ctor: GatedAudio,
+    get unlocked() {
+      return unlocked;
+    },
+    // Call this inside the user's tap or key press. Browsers only allow audio to start then.
+    unlock() {
+      if (unlocked) return;
+      unlocked = true;
+      try {
+        if (!made && typeof Ctor === 'function') made = new Ctor();
+        if (made && typeof made.resume === 'function') made.resume();
+      } catch {
+        // the browser may refuse; sound then stays quiet
+      }
+    },
+  };
+}
+
+// Calls onAway() when the page is hidden or loses focus, and onBack() when it is shown again.
+// win and doc are the window and document (or stand-ins). Returns { stop() }.
+function watchFocus(win, doc, { onAway, onBack }) {
+  let away = false;
+  const leave = () => {
+    if (away) return;
+    away = true;
+    onAway();
+  };
+  const back = () => {
+    if (!away || (doc && doc.hidden)) return;
+    away = false;
+    onBack();
+  };
+  const onVisibility = () => (doc && doc.hidden ? leave() : back());
+  win.addEventListener('blur', leave);
+  win.addEventListener('focus', back);
+  if (doc) doc.addEventListener('visibilitychange', onVisibility);
+  return {
+    stop() {
+      if (win.removeEventListener) {
+        win.removeEventListener('blur', leave);
+        win.removeEventListener('focus', back);
+      }
+      if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', onVisibility);
+    },
+  };
+}
+
+// Text for the error screen. A Mirza error has its own friendly text (with the line); any other
+// error gets a plain sentence, so no internal error text reaches the player.
+function errorScreenText(err) {
+  if (err && typeof err.format === 'function') return err.format();
+  return 'The game stopped because something went wrong. Reload the page to play again.\nGame ruk gaya. Page reload karke phir se khelein.';
+}
+
+return { GAME_KEYS, PAGE_KEYS, AD_MAX_MS, HOOK_NAMES, memoryStorage, safeStorage, createHooks, createAudioGate, watchFocus, errorScreenText };
+})();
 const M_game_js = (function () {
 const { MgError } = M_errors_js;
 const { show, isRecord, showUr } = M_ops_js;
@@ -490,6 +694,9 @@ const DEFS = [
     return out;
   }],
   ['frameCount', '', (g) => g.frames],
+  // Portal events: they only tell the page's hooks something; the game itself does not change.
+  ['reportGameOver', 'n', (g, score) => g.gameOver(score)],
+  ['adBreak', '', (g) => g.requestAdBreak()],
   ['burst', 'nnsnn', (g, x, y, color, count, life) => g.burst(x, y, color, count, life)],
   ['particleCount', '', (g) => g.particles.length],
   ['_loopSize', 'a', (g, v) => {
@@ -537,6 +744,7 @@ class Game {
     audioCtor = null,
     onPrint = null,
     muted = false,
+    hooks = null,
   } = {}) {
     this.ctx = ctx;
     this.width = width;
@@ -561,6 +769,18 @@ class Game {
     this.sprites = []; // sprites made by sprite(), numbered from 0
     this.particles = []; // dots made by burst(), alive until their life runs out
     this.vm = null;
+    this.hooks = hooks; // portal hooks (see web/portal.js): gameOver(score), adBreak(done)
+    this.adRequested = false; // set by adBreak(); the loop takes it and shows the ad break
+  }
+
+  // The game reports that it is over. Only the page's hook reacts; the game logic is the same.
+  gameOver(score) {
+    if (this.hooks && typeof this.hooks.gameOver === 'function') this.hooks.gameOver(score);
+  }
+
+  // The game asks for a natural break (for example between levels). The loop pauses for it.
+  requestAdBreak() {
+    this.adRequested = true;
   }
 
   addSprite(grid, palette) {
@@ -855,15 +1075,18 @@ class Game {
 // Browser loop: runs fixed steps against the screen clock. Returns a stop function.
 // While isPaused() is true no steps run, and the time that passes is not counted, so the
 // game carries on from the same frame when it is resumed.
-function startLoop(game, { onError = () => {}, isPaused = () => false } = {}) {
+// onAdBreak(done) runs when the game called adBreak(). The steps stop until done() is called
+// (at once if the page has nothing to show), and the time in between is not counted.
+function startLoop(game, { onError = () => {}, isPaused = () => false, onAdBreak = null } = {}) {
   let last = null;
   let acc = 0;
   let id = null;
   let running = true;
+  let adHold = false;
   const frame = (now) => {
     if (!running) return;
     if (last === null) last = now;
-    if (isPaused()) {
+    if (isPaused() || adHold) {
       last = now;
       acc = 0;
       id = requestAnimationFrame(frame);
@@ -880,6 +1103,17 @@ function startLoop(game, { onError = () => {}, isPaused = () => false } = {}) {
       running = false;
       onError(err);
       return;
+    }
+    if (game.adRequested) {
+      game.adRequested = false;
+      if (onAdBreak) {
+        adHold = true;
+        try {
+          onAdBreak(() => { adHold = false; });
+        } catch {
+          adHold = false;
+        }
+      }
     }
     id = requestAnimationFrame(frame);
   };
@@ -1012,42 +1246,53 @@ function mountControls(doc, root, handlers) {
 
 return { BUTTONS, MIN_TOUCH_PX, PREF_MUTED, readFlag, writeFlag, mountControls };
 })();
-const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"mazeColors\",\"map1\",\"map2\",\"map3\",\"runnerPic\",\"ghostPic\",\"curMap\",\"level\",\"score\",\"lives\",\"finished\",\"player\",\"startC\",\"startR\",\"gems\",\"ghosts\"];\nconst SCENE_NAMES = [\"title\",\"play\",\"won\",\"over\"];\nconst SHAPES = [[\"w\",\"e\",\"g\",\"s\"],[\"b\"],[\"o\"],[\"c\",\"r\"],[\"c\",\"r\",\"dc\",\"dr\"],[\"c\",\"r\",\"got\"],[\"c\",\"r\"],[\"c\",\"r\"]];\nconst POS = [[8,1],[10,1],[10,12],[11,1],[11,12],[12,1],[12,12],[14,1],[14,17],[15,1],[15,16],[17,1],[18,1],[19,1],[20,1],[21,1],[22,1],[23,1],[24,1],[25,1],[25,12],[26,1],[26,14],[30,3],[36,3],[37,3],[37,8],[38,5],[40,3],[40,8],[41,5],[43,3],[43,8],[44,5],[46,3],[46,10],[47,3],[47,12],[48,3],[48,21],[48,12],[49,5],[49,23],[49,14],[50,7],[50,10],[50,31],[51,9],[53,7],[53,10],[53,31],[54,9],[55,9],[59,3],[60,3],[60,8],[61,5],[62,5],[62,21],[64,3],[64,8],[65,5],[66,5],[66,21],[67,5],[69,3],[69,8],[70,5],[71,5],[72,5],[74,3],[75,3],[80,3],[81,3],[82,5],[82,16],[83,7],[83,13],[86,3],[92,3],[92,19],[92,21],[93,3],[93,19],[93,21],[94,3],[94,11],[94,34],[95,12],[96,12],[97,5],[98,7],[98,18],[98,30],[98,32],[98,46],[98,48],[99,13],[100,9],[100,23],[101,9],[104,5],[104,8],[104,19],[104,28],[104,51],[105,7],[112,3],[112,17],[113,3],[114,3],[114,12],[115,5],[117,5],[117,21],[123,3],[124,5],[124,20],[124,30],[124,22],[125,5],[125,20],[125,30],[125,22],[126,5],[126,8],[126,31],[127,13],[127,28],[127,20],[128,13],[128,28],[128,20],[130,13],[131,13],[139,3],[140,5],[140,8],[140,36],[140,48],[140,38],[140,60],[140,72],[140,62],[141,7],[141,21],[142,7],[143,7],[144,7],[150,3],[151,3],[152,3],[153,5],[153,16],[154,7],[154,18],[154,20],[154,25],[154,40],[154,42],[154,34],[154,47],[157,3],[158,5],[158,32],[158,34],[158,39],[158,55],[158,57],[158,47],[158,62],[160,3],[160,32],[160,34],[160,39],[160,56],[160,58],[160,47],[160,63],[161,3],[161,17],[161,25],[161,38],[161,46],[161,59],[161,67],[161,81],[161,79],[168,5],[169,5],[170,5],[171,5],[172,5],[173,5],[176,5],[179,5],[191,5],[191,13],[194,5],[197,5],[197,16],[200,5],[203,5],[203,8],[204,7],[205,7],[207,5],[208,5],[209,5],[209,14],[210,7],[212,5],[212,8],[213,7],[224,5],[225,5],[226,5],[226,19],[227,5],[227,20],[227,18],[228,5],[231,5],[234,5],[245,5],[246,5],[247,5],[247,19],[248,5],[248,20],[248,18],[249,5],[252,5],[255,5],[185,5],[186,5],[187,5],[188,5],[220,5],[221,5],[240,5],[241,5],[242,5]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined, g6 = undefined, g7 = undefined, g8 = undefined, g9 = undefined, g10 = undefined, g11 = undefined, g12 = undefined, g13 = undefined, g14 = undefined, g15 = undefined;\n  function main() {\ntk(6, 0);\ng0 = mk(0, [\"#334155\", \"#4ade80\", \"#0f172a\", \"#1e293b\"]);\ntk(4, 1);\ng1 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg.....gw\\nw.wwwww.ww\\nw.w...w..w\\nw.w.w.w.ww\\nw...w.wg.w\\nww.ww.ww.w\\nwg.....w.w\\nw.wwww.w.w\\nw.g....w.e\\nwwwwwwwwww\", g0], 2);\ntk(4, 3);\ng2 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg...w..w\\nw.ww.ww.gw\\nw....w...w\\nwwww.w.w.w\\nwg...w.g.w\\nw.w.w...ww\\nw.w.wwwg.w\\nw.w......w\\nw.wwwwww..\\nwwwwwwwwwe\", g0], 4);\ntk(4, 5);\ng3 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg.g.g..w\\nw.wwww.w.w\\nw.w..w...w\\nwgw.ww.gww\\nw..g.w..ww\\nww.w.w...w\\nw.wg.w.w.w\\nw..w...wg.\\nww.w.wgw..\\nwwwwwwwwwe\", g0], 6);\ntk(5, 7);\ng4 = hc(\"sprite\", [\"bbb\\nbbb\\n.b.\", mk(1, [\"#60a5fa\"])], 8);\ntk(5, 9);\ng5 = hc(\"sprite\", [\"ooo\\nooo\\no.o\", mk(2, [\"#f87171\"])], 10);\ntk(2, 11);\ng6 = g1;\ntk(2, 12);\ng7 = 1;\ntk(2, 13);\ng8 = 0;\ntk(2, 14);\ng9 = 3;\ntk(2, 15);\ng10 = false;\ntk(4, 16);\ng11 = mk(3, [1, 1]);\ntk(2, 17);\ng12 = 1;\ntk(2, 18);\ng13 = 1;\ntk(2, 19);\ng14 = hc(\"newList\", [], 20);\ntk(2, 21);\ng15 = hc(\"newList\", [], 22);\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function un(fn, a, p) {\n    try { return fn(a); } catch (e) { throw locate(e, p); }\n  }\n  function bin(fn, a, b, p) {\n    try { return fn(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function gf(o, name, p) {\n    try { return getField(o, name); } catch (e) { throw locate(e, p); }\n  }\n  function sf(o, name, v, p) {\n    try { setField(o, name, v); } catch (e) { throw locate(e, p); }\n  }\n  function hc(name, args, p) {\n    try { return host.call(name, args); } catch (e) { throw locate(e, p); }\n  }\n  function mk(shape, vals) {\n    const r = Object.create(null);\n    const names = SHAPES[shape];\n    for (let i = 0; i \u003c names.length; i++) r[names[i]] = vals[i];\n    return r;\n  }\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp, l0, l1, l2, l3) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(8, 23);\nhc(\"push\", [g15, mk(4, [l0, l1, l2, l3])], 23);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4, l5, l6;\ntk(2, 24);\ng7 = l0;\ntk(4, 25);\nif (ck(bin(O.EQ, l0, 1, 26), 26)) {\ntk(2, 27);\ng6 = g1;\n}\ntk(4, 28);\nif (ck(bin(O.EQ, l0, 2, 29), 29)) {\ntk(2, 30);\ng6 = g2;\n}\ntk(4, 31);\nif (ck(bin(O.EQ, l0, 3, 32), 32)) {\ntk(2, 33);\ng6 = g3;\n}\ntk(2, 34);\ng14 = hc(\"newList\", [], 35);\ntk(2, 36);\ng15 = hc(\"newList\", [], 37);\ntk(5, 38);\nl1 = hc(\"range\", [0, hc(\"spriteHeight\", [g6], 39)], 40);\ntk(2, 38);\nl2 = 0;\nwhile (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 38), 38), 38)) {\ntk(6, 38);\ntk(4, 38);\nl3 = hc(\"at\", [l1, l2], 38);\ntk(5, 41);\nl4 = hc(\"range\", [0, hc(\"spriteWidth\", [g6], 42)], 43);\ntk(2, 41);\nl5 = 0;\nwhile (ck(bin(O.LT, l5, hc(\"_loopSize\", [l4], 41), 41), 41)) {\ntk(6, 41);\ntk(4, 41);\nl6 = hc(\"at\", [l4, l5], 41);\ntk(7, 44);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l6, l3], 45), \"#0f172a\", 46), 46)) {\ntk(7, 47);\nhc(\"push\", [g14, mk(5, [l6, l3, false])], 47);\n}\ntk(7, 48);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l6, l3], 49), \"#1e293b\", 50), 50)) {\ntk(2, 51);\ng12 = l6;\ntk(2, 52);\ng13 = l3;\n}\ntk(4, 41);\nl5 = bin(O.ADD, l5, 1, 41);\n}\ntk(4, 38);\nl2 = bin(O.ADD, l2, 1, 38);\n}\ntk(4, 53);\ng11 = mk(6, [g12, g13]);\ntk(4, 54);\nif (ck(bin(O.EQ, l0, 1, 55), 55)) {\ntk(6, 56);\nf0(56, 3, 3, 1, 0);\ntk(7, 57);\nf0(57, 4, 7, un(O.NEG, 1, 58), 0);\n}\ntk(4, 59);\nif (ck(bin(O.EQ, l0, 2, 60), 60)) {\ntk(6, 61);\nf0(61, 2, 3, 1, 0);\ntk(7, 62);\nf0(62, 6, 8, un(O.NEG, 1, 63), 0);\ntk(6, 64);\nf0(64, 5, 6, 1, 0);\n}\ntk(4, 65);\nif (ck(bin(O.EQ, l0, 3, 66), 66)) {\ntk(6, 67);\nf0(67, 3, 3, 1, 0);\ntk(6, 68);\nf0(68, 4, 8, 1, 0);\ntk(6, 69);\nf0(69, 5, 1, 1, 0);\n}\ntk(4, 70);\nhc(\"timerSet\", [\"ghost\", 12], 70);\ntk(4, 71);\nhc(\"timerSet\", [\"safe\", 60], 71);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 72);\nl0 = 0;\ntk(2, 73);\nl1 = g14;\ntk(2, 73);\nl2 = 0;\nwhile (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 73), 73), 73)) {\ntk(6, 73);\ntk(4, 73);\nl3 = hc(\"at\", [l1, l2], 73);\ntk(4, 74);\nif (ck(un(O.NOT, gf(l3, \"got\", 75), 75), 75)) {\ntk(4, 76);\nl0 = bin(O.ADD, l0, 1, 77);\n}\ntk(4, 73);\nl2 = bin(O.ADD, l2, 1, 73);\n}\ntk(2, 78);\nreturn l0;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp, l0, l1) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l2, l3, l4, l5, l6;\ntk(5, 79);\nl2 = bin(O.ADD, gf(g11, \"c\", 80), l0, 81);\ntk(5, 82);\nl3 = bin(O.ADD, gf(g11, \"r\", 83), l1, 84);\ntk(8, 85);\nif (ck(un(O.NOT, bin(O.EQ, hc(\"tileAt\", [g6, l2, l3], 86), \"#334155\", 87), 87), 87)) {\ntk(3, 88);\nsf(g11, \"c\", l2, 88);\ntk(3, 89);\nsf(g11, \"r\", l3, 89);\ntk(2, 90);\nl4 = g14;\ntk(2, 90);\nl5 = 0;\nwhile (ck(bin(O.LT, l5, hc(\"_loopSize\", [l4], 90), 90), 90)) {\ntk(6, 90);\ntk(4, 90);\nl6 = hc(\"at\", [l4, l5], 90);\ntk(16, 91);\nif (ck((ck((ck(un(O.NOT, gf(l6, \"got\", 92), 92), 92) ? ck(bin(O.EQ, gf(l6, \"c\", 93), l2, 94), 94) : false), 94) ? ck(bin(O.EQ, gf(l6, \"r\", 95), l3, 96), 96) : false), 96)) {\ntk(3, 97);\nsf(l6, \"got\", true, 97);\ntk(4, 98);\ng8 = bin(O.ADD, g8, 10, 99);\ntk(3, 100);\nhc(\"sound\", [\"coin\"], 100);\n}\ntk(4, 90);\nl5 = bin(O.ADD, l5, 1, 90);\n}\ntk(12, 101);\nif (ck((ck(bin(O.EQ, f2(102), 0, 103), 103) ? ck(bin(O.EQ, hc(\"tileAt\", [g6, l2, l3], 104), \"#4ade80\", 105), 105) : false), 105)) {\ntk(2, 106);\nf4(106);\n}\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f4(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(4, 107);\ng8 = bin(O.ADD, g8, 50, 108);\ntk(3, 109);\nhc(\"sound\", [\"win\"], 109);\ntk(4, 110);\nif (ck(bin(O.EQ, g7, 3, 111), 111)) {\ntk(2, 112);\ng10 = true;\n} else {\ntk(5, 113);\nf1(113, bin(O.ADD, g7, 1, 114));\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f5(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(2, 115);\nl0 = g15;\ntk(2, 115);\nl1 = 0;\nwhile (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 115), 115), 115)) {\ntk(6, 115);\ntk(4, 115);\nl2 = hc(\"at\", [l0, l1], 115);\ntk(6, 116);\nl3 = bin(O.ADD, gf(l2, \"c\", 117), gf(l2, \"dc\", 118), 119);\ntk(6, 120);\nl4 = bin(O.ADD, gf(l2, \"r\", 121), gf(l2, \"dr\", 122), 123);\ntk(7, 124);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l3, l4], 125), \"#334155\", 126), 126)) {\ntk(6, 127);\nsf(l2, \"dc\", bin(O.SUB, 0, gf(l2, \"dc\", 128), 129), 127);\ntk(6, 130);\nsf(l2, \"dr\", bin(O.SUB, 0, gf(l2, \"dr\", 131), 132), 130);\n} else {\ntk(3, 133);\nsf(l2, \"c\", l3, 133);\ntk(3, 134);\nsf(l2, \"r\", l4, 134);\n}\ntk(4, 115);\nl1 = bin(O.ADD, l1, 1, 115);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f6(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2;\ntk(2, 135);\nl0 = g15;\ntk(2, 135);\nl1 = 0;\nwhile (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 135), 135), 135)) {\ntk(6, 135);\ntk(4, 135);\nl2 = hc(\"at\", [l0, l1], 135);\ntk(17, 136);\nif (ck((ck((ck(hc(\"timerDone\", [\"safe\"], 137), 137) ? ck(bin(O.EQ, gf(l2, \"c\", 138), gf(g11, \"c\", 139), 140), 140) : false), 140) ? ck(bin(O.EQ, gf(l2, \"r\", 141), gf(g11, \"r\", 142), 143), 143) : false), 143)) {\ntk(4, 144);\ng9 = bin(O.SUB, g9, 1, 145);\ntk(4, 146);\ng11 = mk(7, [g12, g13]);\ntk(4, 147);\nhc(\"timerSet\", [\"safe\", 60], 147);\ntk(3, 148);\nhc(\"sound\", [\"hit\"], 148);\n}\ntk(4, 135);\nl1 = bin(O.ADD, l1, 1, 135);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f7(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4, l5;\ntk(3, 149);\nhc(\"clear\", [\"#0f172a\"], 149);\ntk(6, 150);\nhc(\"drawSprite\", [g6, 0, 40, 32], 150);\ntk(2, 151);\nl0 = g14;\ntk(2, 151);\nl1 = 0;\nwhile (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 151), 151), 151)) {\ntk(6, 151);\ntk(4, 151);\nl2 = hc(\"at\", [l0, l1], 151);\ntk(4, 152);\nif (ck(un(O.NOT, gf(l2, \"got\", 153), 153), 153)) {\ntk(18, 154);\nhc(\"circle\", [bin(O.ADD, bin(O.MUL, gf(l2, \"c\", 155), 32, 156), 16, 157), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(l2, \"r\", 158), 32, 159), 160), 16, 161), 6, \"#fde047\"], 154);\n}\ntk(4, 151);\nl1 = bin(O.ADD, l1, 1, 151);\n}\ntk(2, 162);\nl3 = g15;\ntk(2, 162);\nl4 = 0;\nwhile (ck(bin(O.LT, l4, hc(\"_loopSize\", [l3], 162), 162), 162)) {\ntk(6, 162);\ntk(4, 162);\nl5 = hc(\"at\", [l3, l4], 162);\ntk(18, 163);\nhc(\"drawSprite\", [g5, bin(O.ADD, bin(O.MUL, gf(l5, \"c\", 164), 32, 165), 4, 166), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(l5, \"r\", 167), 32, 168), 169), 4, 170), 8], 163);\ntk(4, 162);\nl4 = bin(O.ADD, l4, 1, 162);\n}\ntk(18, 171);\nhc(\"drawSprite\", [g4, bin(O.ADD, bin(O.MUL, gf(g11, \"c\", 172), 32, 173), 4, 174), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(g11, \"r\", 175), 32, 176), 177), 4, 178), 8], 171);\ntk(20, 179);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Level \", g7, 180), \"  Score \", 181), g8, 182), \"  Lives \", 183), g9, 184), \"  Gems \", 185), f2(186), 187), 8, 26, \"white\"], 179);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(3, 188);\nhc(\"clear\", [\"#0f172a\"], 188);\ntk(6, 189);\nhc(\"text\", [\"Maze Runner\", 100, 130, \"white\"], 189);\ntk(6, 190);\nhc(\"text\", [\"Arrow keys or touch to move\", 40, 170, \"white\"], 190);\ntk(6, 191);\nhc(\"text\", [\"Collect every gem, then exit\", 40, 195, \"white\"], 191);\ntk(6, 192);\nhc(\"text\", [\"Ghosts take one life each\", 50, 220, \"white\"], 192);\ntk(6, 193);\nhc(\"text\", [\"Enter or touch to start\", 50, 260, \"white\"], 193);\nreturn undefined;\n}\nfunction h1() {\ntk(1, 194);\npending = 1;\nreturn undefined;\n}\nfunction h2() {\ntk(1, 195);\npending = 1;\nreturn undefined;\n}\nfunction h3() {\ntk(5, 196);\nf3(196, un(O.NEG, 1, 197), 0);\nreturn undefined;\n}\nfunction h4() {\ntk(4, 198);\nf3(198, 1, 0);\nreturn undefined;\n}\nfunction h5() {\ntk(5, 199);\nf3(199, 0, un(O.NEG, 1, 200));\nreturn undefined;\n}\nfunction h6() {\ntk(4, 201);\nf3(201, 0, 1);\nreturn undefined;\n}\nfunction h7() {\ntk(3, 202);\nif (ck(hc(\"timerDone\", [\"ghost\"], 203), 203)) {\ntk(2, 204);\nf5(204);\ntk(4, 205);\nhc(\"timerSet\", [\"ghost\", 12], 205);\n}\ntk(2, 206);\nf6(206);\ntk(2, 207);\nf7(207);\ntk(4, 208);\nif (ck(bin(O.LE, g9, 0, 209), 209)) {\ntk(1, 210);\npending = 3;\n}\ntk(2, 211);\nif (ck(g10, 212)) {\ntk(1, 213);\npending = 2;\n}\nreturn undefined;\n}\nfunction h8() {\ntk(3, 214);\nhc(\"clear\", [\"#0f172a\"], 214);\ntk(6, 215);\nhc(\"text\", [\"All 3 mazes clear\", 80, 150, \"white\"], 215);\ntk(8, 216);\nhc(\"text\", [bin(O.ADD, \"Score \", g8, 217), 100, 180, \"white\"], 216);\ntk(8, 218);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 219), 220), 100, 200, \"white\"], 218);\ntk(6, 221);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 221);\nreturn undefined;\n}\nfunction h9() {\ntk(1, 222);\npending = 1;\nreturn undefined;\n}\nfunction h10() {\ntk(1, 223);\npending = 1;\nreturn undefined;\n}\nfunction h11() {\ntk(3, 224);\nhc(\"clear\", [\"#0f172a\"], 224);\ntk(6, 225);\nhc(\"text\", [\"Game over\", 100, 150, \"white\"], 225);\ntk(8, 226);\nhc(\"text\", [bin(O.ADD, \"Score \", g8, 227), 100, 180, \"white\"], 226);\ntk(8, 228);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 229), 230), 100, 200, \"white\"], 228);\ntk(6, 231);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 231);\nreturn undefined;\n}\nfunction h12() {\ntk(1, 232);\npending = 1;\nreturn undefined;\n}\nfunction h13() {\ntk(1, 233);\npending = 1;\nreturn undefined;\n}\nfunction e0() {\n\nreturn undefined;\n}\nfunction e1() {\ntk(2, 234);\ng8 = 0;\ntk(2, 235);\ng9 = 3;\ntk(2, 236);\ng10 = false;\ntk(3, 237);\nf1(237, 1);\nreturn undefined;\n}\nfunction e2() {\ntk(3, 238);\nhc(\"saveBest\", [g8], 238);\ntk(3, 239);\nhc(\"sound\", [\"win\"], 239);\nreturn undefined;\n}\nfunction e3() {\ntk(3, 240);\nhc(\"saveBest\", [g8], 240);\ntk(3, 241);\nhc(\"sound\", [\"over\"], 241);\ntk(3, 242);\nhc(\"shake\", [6], 242);\nreturn undefined;\n}\n  const HANDLERS = [{ kind: \"frame\", key: null, scene: 0, run: h0 }, { kind: \"key\", key: \"Enter\", scene: 0, run: h1 }, { kind: \"touch\", key: null, scene: 0, run: h2 }, { kind: \"key\", key: \"ArrowLeft\", scene: 1, run: h3 }, { kind: \"key\", key: \"ArrowRight\", scene: 1, run: h4 }, { kind: \"key\", key: \"ArrowUp\", scene: 1, run: h5 }, { kind: \"key\", key: \"ArrowDown\", scene: 1, run: h6 }, { kind: \"frame\", key: null, scene: 1, run: h7 }, { kind: \"frame\", key: null, scene: 2, run: h8 }, { kind: \"key\", key: \"Enter\", scene: 2, run: h9 }, { kind: \"touch\", key: null, scene: 2, run: h10 }, { kind: \"frame\", key: null, scene: 3, run: h11 }, { kind: \"key\", key: \"Enter\", scene: 3, run: h12 }, { kind: \"touch\", key: null, scene: 3, run: h13 }];\n  const ENTERS = [e0, e1, e2, e3];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
+const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"mazeColors\",\"map1\",\"map2\",\"map3\",\"runnerPic\",\"ghostPic\",\"curMap\",\"level\",\"score\",\"lives\",\"finished\",\"player\",\"startC\",\"startR\",\"gems\",\"ghosts\"];\nconst SCENE_NAMES = [\"title\",\"play\",\"won\",\"over\"];\nconst SHAPES = [[\"w\",\"e\",\"g\",\"s\"],[\"b\"],[\"o\"],[\"c\",\"r\"],[\"c\",\"r\",\"dc\",\"dr\"],[\"c\",\"r\",\"got\"],[\"c\",\"r\"],[\"c\",\"r\"]];\nconst POS = [[8,1],[10,1],[10,12],[11,1],[11,12],[12,1],[12,12],[14,1],[14,17],[15,1],[15,16],[17,1],[18,1],[19,1],[20,1],[21,1],[22,1],[23,1],[24,1],[25,1],[25,12],[26,1],[26,14],[30,3],[36,3],[37,3],[37,8],[38,5],[40,3],[40,8],[41,5],[43,3],[43,8],[44,5],[46,3],[46,10],[47,3],[47,12],[48,3],[48,21],[48,12],[49,5],[49,23],[49,14],[50,7],[50,10],[50,31],[51,9],[53,7],[53,10],[53,31],[54,9],[55,9],[59,3],[60,3],[60,8],[61,5],[62,5],[62,21],[64,3],[64,8],[65,5],[66,5],[66,21],[67,5],[69,3],[69,8],[70,5],[71,5],[72,5],[74,3],[75,3],[80,3],[81,3],[82,5],[82,16],[83,7],[83,13],[86,3],[92,3],[92,19],[92,21],[93,3],[93,19],[93,21],[94,3],[94,11],[94,34],[95,12],[96,12],[97,5],[98,7],[98,18],[98,30],[98,32],[98,46],[98,48],[99,13],[100,9],[100,23],[101,9],[104,5],[104,8],[104,19],[104,28],[104,51],[105,7],[112,3],[112,17],[113,3],[114,3],[114,12],[115,5],[117,5],[117,21],[123,3],[124,5],[124,20],[124,30],[124,22],[125,5],[125,20],[125,30],[125,22],[126,5],[126,8],[126,31],[127,13],[127,28],[127,20],[128,13],[128,28],[128,20],[130,13],[131,13],[139,3],[140,5],[140,8],[140,36],[140,48],[140,38],[140,60],[140,72],[140,62],[141,7],[141,21],[142,7],[143,7],[144,7],[150,3],[151,3],[152,3],[153,5],[153,16],[154,7],[154,18],[154,20],[154,25],[154,40],[154,42],[154,34],[154,47],[157,3],[158,5],[158,32],[158,34],[158,39],[158,55],[158,57],[158,47],[158,62],[160,3],[160,32],[160,34],[160,39],[160,56],[160,58],[160,47],[160,63],[161,3],[161,17],[161,25],[161,38],[161,46],[161,59],[161,67],[161,81],[161,79],[168,5],[169,5],[170,5],[171,5],[172,5],[173,5],[176,5],[179,5],[191,5],[191,13],[194,5],[197,5],[197,16],[200,5],[203,5],[203,8],[204,7],[205,7],[207,5],[208,5],[209,5],[209,14],[210,7],[212,5],[212,8],[213,7],[224,5],[225,5],[226,5],[226,19],[227,5],[227,20],[227,18],[228,5],[231,5],[234,5],[246,5],[247,5],[248,5],[248,19],[249,5],[249,20],[249,18],[250,5],[253,5],[256,5],[185,5],[186,5],[187,5],[188,5],[220,5],[221,5],[240,5],[241,5],[242,5],[243,5]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined, g6 = undefined, g7 = undefined, g8 = undefined, g9 = undefined, g10 = undefined, g11 = undefined, g12 = undefined, g13 = undefined, g14 = undefined, g15 = undefined;\n  function main() {\ntk(6, 0);\ng0 = mk(0, [\"#334155\", \"#4ade80\", \"#0f172a\", \"#1e293b\"]);\ntk(4, 1);\ng1 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg.....gw\\nw.wwwww.ww\\nw.w...w..w\\nw.w.w.w.ww\\nw...w.wg.w\\nww.ww.ww.w\\nwg.....w.w\\nw.wwww.w.w\\nw.g....w.e\\nwwwwwwwwww\", g0], 2);\ntk(4, 3);\ng2 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg...w..w\\nw.ww.ww.gw\\nw....w...w\\nwwww.w.w.w\\nwg...w.g.w\\nw.w.w...ww\\nw.w.wwwg.w\\nw.w......w\\nw.wwwwww..\\nwwwwwwwwwe\", g0], 4);\ntk(4, 5);\ng3 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg.g.g..w\\nw.wwww.w.w\\nw.w..w...w\\nwgw.ww.gww\\nw..g.w..ww\\nww.w.w...w\\nw.wg.w.w.w\\nw..w...wg.\\nww.w.wgw..\\nwwwwwwwwwe\", g0], 6);\ntk(5, 7);\ng4 = hc(\"sprite\", [\"bbb\\nbbb\\n.b.\", mk(1, [\"#60a5fa\"])], 8);\ntk(5, 9);\ng5 = hc(\"sprite\", [\"ooo\\nooo\\no.o\", mk(2, [\"#f87171\"])], 10);\ntk(2, 11);\ng6 = g1;\ntk(2, 12);\ng7 = 1;\ntk(2, 13);\ng8 = 0;\ntk(2, 14);\ng9 = 3;\ntk(2, 15);\ng10 = false;\ntk(4, 16);\ng11 = mk(3, [1, 1]);\ntk(2, 17);\ng12 = 1;\ntk(2, 18);\ng13 = 1;\ntk(2, 19);\ng14 = hc(\"newList\", [], 20);\ntk(2, 21);\ng15 = hc(\"newList\", [], 22);\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function un(fn, a, p) {\n    try { return fn(a); } catch (e) { throw locate(e, p); }\n  }\n  function bin(fn, a, b, p) {\n    try { return fn(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function gf(o, name, p) {\n    try { return getField(o, name); } catch (e) { throw locate(e, p); }\n  }\n  function sf(o, name, v, p) {\n    try { setField(o, name, v); } catch (e) { throw locate(e, p); }\n  }\n  function hc(name, args, p) {\n    try { return host.call(name, args); } catch (e) { throw locate(e, p); }\n  }\n  function mk(shape, vals) {\n    const r = Object.create(null);\n    const names = SHAPES[shape];\n    for (let i = 0; i \u003c names.length; i++) r[names[i]] = vals[i];\n    return r;\n  }\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp, l0, l1, l2, l3) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(8, 23);\nhc(\"push\", [g15, mk(4, [l0, l1, l2, l3])], 23);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4, l5, l6;\ntk(2, 24);\ng7 = l0;\ntk(4, 25);\nif (ck(bin(O.EQ, l0, 1, 26), 26)) {\ntk(2, 27);\ng6 = g1;\n}\ntk(4, 28);\nif (ck(bin(O.EQ, l0, 2, 29), 29)) {\ntk(2, 30);\ng6 = g2;\n}\ntk(4, 31);\nif (ck(bin(O.EQ, l0, 3, 32), 32)) {\ntk(2, 33);\ng6 = g3;\n}\ntk(2, 34);\ng14 = hc(\"newList\", [], 35);\ntk(2, 36);\ng15 = hc(\"newList\", [], 37);\ntk(5, 38);\nl1 = hc(\"range\", [0, hc(\"spriteHeight\", [g6], 39)], 40);\ntk(2, 38);\nl2 = 0;\nwhile (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 38), 38), 38)) {\ntk(6, 38);\ntk(4, 38);\nl3 = hc(\"at\", [l1, l2], 38);\ntk(5, 41);\nl4 = hc(\"range\", [0, hc(\"spriteWidth\", [g6], 42)], 43);\ntk(2, 41);\nl5 = 0;\nwhile (ck(bin(O.LT, l5, hc(\"_loopSize\", [l4], 41), 41), 41)) {\ntk(6, 41);\ntk(4, 41);\nl6 = hc(\"at\", [l4, l5], 41);\ntk(7, 44);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l6, l3], 45), \"#0f172a\", 46), 46)) {\ntk(7, 47);\nhc(\"push\", [g14, mk(5, [l6, l3, false])], 47);\n}\ntk(7, 48);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l6, l3], 49), \"#1e293b\", 50), 50)) {\ntk(2, 51);\ng12 = l6;\ntk(2, 52);\ng13 = l3;\n}\ntk(4, 41);\nl5 = bin(O.ADD, l5, 1, 41);\n}\ntk(4, 38);\nl2 = bin(O.ADD, l2, 1, 38);\n}\ntk(4, 53);\ng11 = mk(6, [g12, g13]);\ntk(4, 54);\nif (ck(bin(O.EQ, l0, 1, 55), 55)) {\ntk(6, 56);\nf0(56, 3, 3, 1, 0);\ntk(7, 57);\nf0(57, 4, 7, un(O.NEG, 1, 58), 0);\n}\ntk(4, 59);\nif (ck(bin(O.EQ, l0, 2, 60), 60)) {\ntk(6, 61);\nf0(61, 2, 3, 1, 0);\ntk(7, 62);\nf0(62, 6, 8, un(O.NEG, 1, 63), 0);\ntk(6, 64);\nf0(64, 5, 6, 1, 0);\n}\ntk(4, 65);\nif (ck(bin(O.EQ, l0, 3, 66), 66)) {\ntk(6, 67);\nf0(67, 3, 3, 1, 0);\ntk(6, 68);\nf0(68, 4, 8, 1, 0);\ntk(6, 69);\nf0(69, 5, 1, 1, 0);\n}\ntk(4, 70);\nhc(\"timerSet\", [\"ghost\", 12], 70);\ntk(4, 71);\nhc(\"timerSet\", [\"safe\", 60], 71);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 72);\nl0 = 0;\ntk(2, 73);\nl1 = g14;\ntk(2, 73);\nl2 = 0;\nwhile (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 73), 73), 73)) {\ntk(6, 73);\ntk(4, 73);\nl3 = hc(\"at\", [l1, l2], 73);\ntk(4, 74);\nif (ck(un(O.NOT, gf(l3, \"got\", 75), 75), 75)) {\ntk(4, 76);\nl0 = bin(O.ADD, l0, 1, 77);\n}\ntk(4, 73);\nl2 = bin(O.ADD, l2, 1, 73);\n}\ntk(2, 78);\nreturn l0;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp, l0, l1) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l2, l3, l4, l5, l6;\ntk(5, 79);\nl2 = bin(O.ADD, gf(g11, \"c\", 80), l0, 81);\ntk(5, 82);\nl3 = bin(O.ADD, gf(g11, \"r\", 83), l1, 84);\ntk(8, 85);\nif (ck(un(O.NOT, bin(O.EQ, hc(\"tileAt\", [g6, l2, l3], 86), \"#334155\", 87), 87), 87)) {\ntk(3, 88);\nsf(g11, \"c\", l2, 88);\ntk(3, 89);\nsf(g11, \"r\", l3, 89);\ntk(2, 90);\nl4 = g14;\ntk(2, 90);\nl5 = 0;\nwhile (ck(bin(O.LT, l5, hc(\"_loopSize\", [l4], 90), 90), 90)) {\ntk(6, 90);\ntk(4, 90);\nl6 = hc(\"at\", [l4, l5], 90);\ntk(16, 91);\nif (ck((ck((ck(un(O.NOT, gf(l6, \"got\", 92), 92), 92) ? ck(bin(O.EQ, gf(l6, \"c\", 93), l2, 94), 94) : false), 94) ? ck(bin(O.EQ, gf(l6, \"r\", 95), l3, 96), 96) : false), 96)) {\ntk(3, 97);\nsf(l6, \"got\", true, 97);\ntk(4, 98);\ng8 = bin(O.ADD, g8, 10, 99);\ntk(3, 100);\nhc(\"sound\", [\"coin\"], 100);\n}\ntk(4, 90);\nl5 = bin(O.ADD, l5, 1, 90);\n}\ntk(12, 101);\nif (ck((ck(bin(O.EQ, f2(102), 0, 103), 103) ? ck(bin(O.EQ, hc(\"tileAt\", [g6, l2, l3], 104), \"#4ade80\", 105), 105) : false), 105)) {\ntk(2, 106);\nf4(106);\n}\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f4(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(4, 107);\ng8 = bin(O.ADD, g8, 50, 108);\ntk(3, 109);\nhc(\"sound\", [\"win\"], 109);\ntk(4, 110);\nif (ck(bin(O.EQ, g7, 3, 111), 111)) {\ntk(2, 112);\ng10 = true;\n} else {\ntk(5, 113);\nf1(113, bin(O.ADD, g7, 1, 114));\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f5(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(2, 115);\nl0 = g15;\ntk(2, 115);\nl1 = 0;\nwhile (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 115), 115), 115)) {\ntk(6, 115);\ntk(4, 115);\nl2 = hc(\"at\", [l0, l1], 115);\ntk(6, 116);\nl3 = bin(O.ADD, gf(l2, \"c\", 117), gf(l2, \"dc\", 118), 119);\ntk(6, 120);\nl4 = bin(O.ADD, gf(l2, \"r\", 121), gf(l2, \"dr\", 122), 123);\ntk(7, 124);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l3, l4], 125), \"#334155\", 126), 126)) {\ntk(6, 127);\nsf(l2, \"dc\", bin(O.SUB, 0, gf(l2, \"dc\", 128), 129), 127);\ntk(6, 130);\nsf(l2, \"dr\", bin(O.SUB, 0, gf(l2, \"dr\", 131), 132), 130);\n} else {\ntk(3, 133);\nsf(l2, \"c\", l3, 133);\ntk(3, 134);\nsf(l2, \"r\", l4, 134);\n}\ntk(4, 115);\nl1 = bin(O.ADD, l1, 1, 115);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f6(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2;\ntk(2, 135);\nl0 = g15;\ntk(2, 135);\nl1 = 0;\nwhile (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 135), 135), 135)) {\ntk(6, 135);\ntk(4, 135);\nl2 = hc(\"at\", [l0, l1], 135);\ntk(17, 136);\nif (ck((ck((ck(hc(\"timerDone\", [\"safe\"], 137), 137) ? ck(bin(O.EQ, gf(l2, \"c\", 138), gf(g11, \"c\", 139), 140), 140) : false), 140) ? ck(bin(O.EQ, gf(l2, \"r\", 141), gf(g11, \"r\", 142), 143), 143) : false), 143)) {\ntk(4, 144);\ng9 = bin(O.SUB, g9, 1, 145);\ntk(4, 146);\ng11 = mk(7, [g12, g13]);\ntk(4, 147);\nhc(\"timerSet\", [\"safe\", 60], 147);\ntk(3, 148);\nhc(\"sound\", [\"hit\"], 148);\n}\ntk(4, 135);\nl1 = bin(O.ADD, l1, 1, 135);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f7(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4, l5;\ntk(3, 149);\nhc(\"clear\", [\"#0f172a\"], 149);\ntk(6, 150);\nhc(\"drawSprite\", [g6, 0, 40, 32], 150);\ntk(2, 151);\nl0 = g14;\ntk(2, 151);\nl1 = 0;\nwhile (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 151), 151), 151)) {\ntk(6, 151);\ntk(4, 151);\nl2 = hc(\"at\", [l0, l1], 151);\ntk(4, 152);\nif (ck(un(O.NOT, gf(l2, \"got\", 153), 153), 153)) {\ntk(18, 154);\nhc(\"circle\", [bin(O.ADD, bin(O.MUL, gf(l2, \"c\", 155), 32, 156), 16, 157), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(l2, \"r\", 158), 32, 159), 160), 16, 161), 6, \"#fde047\"], 154);\n}\ntk(4, 151);\nl1 = bin(O.ADD, l1, 1, 151);\n}\ntk(2, 162);\nl3 = g15;\ntk(2, 162);\nl4 = 0;\nwhile (ck(bin(O.LT, l4, hc(\"_loopSize\", [l3], 162), 162), 162)) {\ntk(6, 162);\ntk(4, 162);\nl5 = hc(\"at\", [l3, l4], 162);\ntk(18, 163);\nhc(\"drawSprite\", [g5, bin(O.ADD, bin(O.MUL, gf(l5, \"c\", 164), 32, 165), 4, 166), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(l5, \"r\", 167), 32, 168), 169), 4, 170), 8], 163);\ntk(4, 162);\nl4 = bin(O.ADD, l4, 1, 162);\n}\ntk(18, 171);\nhc(\"drawSprite\", [g4, bin(O.ADD, bin(O.MUL, gf(g11, \"c\", 172), 32, 173), 4, 174), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(g11, \"r\", 175), 32, 176), 177), 4, 178), 8], 171);\ntk(20, 179);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Level \", g7, 180), \"  Score \", 181), g8, 182), \"  Lives \", 183), g9, 184), \"  Gems \", 185), f2(186), 187), 8, 26, \"white\"], 179);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(3, 188);\nhc(\"clear\", [\"#0f172a\"], 188);\ntk(6, 189);\nhc(\"text\", [\"Maze Runner\", 100, 130, \"white\"], 189);\ntk(6, 190);\nhc(\"text\", [\"Arrow keys or touch to move\", 40, 170, \"white\"], 190);\ntk(6, 191);\nhc(\"text\", [\"Collect every gem, then exit\", 40, 195, \"white\"], 191);\ntk(6, 192);\nhc(\"text\", [\"Ghosts take one life each\", 50, 220, \"white\"], 192);\ntk(6, 193);\nhc(\"text\", [\"Enter or touch to start\", 50, 260, \"white\"], 193);\nreturn undefined;\n}\nfunction h1() {\ntk(1, 194);\npending = 1;\nreturn undefined;\n}\nfunction h2() {\ntk(1, 195);\npending = 1;\nreturn undefined;\n}\nfunction h3() {\ntk(5, 196);\nf3(196, un(O.NEG, 1, 197), 0);\nreturn undefined;\n}\nfunction h4() {\ntk(4, 198);\nf3(198, 1, 0);\nreturn undefined;\n}\nfunction h5() {\ntk(5, 199);\nf3(199, 0, un(O.NEG, 1, 200));\nreturn undefined;\n}\nfunction h6() {\ntk(4, 201);\nf3(201, 0, 1);\nreturn undefined;\n}\nfunction h7() {\ntk(3, 202);\nif (ck(hc(\"timerDone\", [\"ghost\"], 203), 203)) {\ntk(2, 204);\nf5(204);\ntk(4, 205);\nhc(\"timerSet\", [\"ghost\", 12], 205);\n}\ntk(2, 206);\nf6(206);\ntk(2, 207);\nf7(207);\ntk(4, 208);\nif (ck(bin(O.LE, g9, 0, 209), 209)) {\ntk(1, 210);\npending = 3;\n}\ntk(2, 211);\nif (ck(g10, 212)) {\ntk(1, 213);\npending = 2;\n}\nreturn undefined;\n}\nfunction h8() {\ntk(3, 214);\nhc(\"clear\", [\"#0f172a\"], 214);\ntk(6, 215);\nhc(\"text\", [\"All 3 mazes clear\", 80, 150, \"white\"], 215);\ntk(8, 216);\nhc(\"text\", [bin(O.ADD, \"Score \", g8, 217), 100, 180, \"white\"], 216);\ntk(8, 218);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 219), 220), 100, 200, \"white\"], 218);\ntk(6, 221);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 221);\nreturn undefined;\n}\nfunction h9() {\ntk(1, 222);\npending = 1;\nreturn undefined;\n}\nfunction h10() {\ntk(1, 223);\npending = 1;\nreturn undefined;\n}\nfunction h11() {\ntk(3, 224);\nhc(\"clear\", [\"#0f172a\"], 224);\ntk(6, 225);\nhc(\"text\", [\"Game over\", 100, 150, \"white\"], 225);\ntk(8, 226);\nhc(\"text\", [bin(O.ADD, \"Score \", g8, 227), 100, 180, \"white\"], 226);\ntk(8, 228);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 229), 230), 100, 200, \"white\"], 228);\ntk(6, 231);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 231);\nreturn undefined;\n}\nfunction h12() {\ntk(1, 232);\npending = 1;\nreturn undefined;\n}\nfunction h13() {\ntk(1, 233);\npending = 1;\nreturn undefined;\n}\nfunction e0() {\n\nreturn undefined;\n}\nfunction e1() {\ntk(2, 234);\ng8 = 0;\ntk(2, 235);\ng9 = 3;\ntk(2, 236);\ng10 = false;\ntk(3, 237);\nf1(237, 1);\nreturn undefined;\n}\nfunction e2() {\ntk(3, 238);\nhc(\"saveBest\", [g8], 238);\ntk(3, 239);\nhc(\"sound\", [\"win\"], 239);\nreturn undefined;\n}\nfunction e3() {\ntk(3, 240);\nhc(\"saveBest\", [g8], 240);\ntk(3, 241);\nhc(\"reportGameOver\", [g8], 241);\ntk(3, 242);\nhc(\"sound\", [\"over\"], 242);\ntk(3, 243);\nhc(\"shake\", [6], 243);\nreturn undefined;\n}\n  const HANDLERS = [{ kind: \"frame\", key: null, scene: 0, run: h0 }, { kind: \"key\", key: \"Enter\", scene: 0, run: h1 }, { kind: \"touch\", key: null, scene: 0, run: h2 }, { kind: \"key\", key: \"ArrowLeft\", scene: 1, run: h3 }, { kind: \"key\", key: \"ArrowRight\", scene: 1, run: h4 }, { kind: \"key\", key: \"ArrowUp\", scene: 1, run: h5 }, { kind: \"key\", key: \"ArrowDown\", scene: 1, run: h6 }, { kind: \"frame\", key: null, scene: 1, run: h7 }, { kind: \"frame\", key: null, scene: 2, run: h8 }, { kind: \"key\", key: \"Enter\", scene: 2, run: h9 }, { kind: \"touch\", key: null, scene: 2, run: h10 }, { kind: \"frame\", key: null, scene: 3, run: h11 }, { kind: \"key\", key: \"Enter\", scene: 3, run: h12 }, { kind: \"touch\", key: null, scene: 3, run: h13 }];\n  const ENTERS = [e0, e1, e2, e3];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
 
   const { O, getField, setField } = M_ops_js;
   const { MgError } = M_errors_js;
   const { Game, startLoop } = M_game_js;
   const { mountControls, readFlag, writeFlag, PREF_MUTED } = M_controls_js;
   const { loadJs } = M_jsload_js;
+  const { safeStorage, createHooks, createAudioGate, watchFocus, errorScreenText, GAME_KEYS, PAGE_KEYS } = M_portal_js;
 
-  const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Space'];
   const canvas = document.getElementById('screen');
   const ctx = canvas.getContext('2d');
   const msg = document.getElementById('msg');
   const out = document.getElementById('out');
   const status = document.getElementById('status');
-  let storage = null;
-  try { storage = window.localStorage; } catch (e) { storage = null; }
+  const boot = document.getElementById('boot');
+  const storage = safeStorage(window);
+  const hooks = createHooks(window.MirzaHooks || null);
+  const audio = createAudioGate(window.AudioContext || window.webkitAudioContext || null);
   let muted = readFlag(storage, PREF_MUTED);
-  let paused = false;
+  let pausedBy = null; // null, 'player' (pause button) or 'focus' (tab or frame left)
   let game = null;
   let stopLoop = null;
 
+  const isPaused = () => pausedBy !== null;
   const showError = (err) => {
-    msg.textContent = err && err.format ? err.format() : 'Kuch galat ho gaya.';
+    msg.textContent = errorScreenText(err);
+    if (boot) boot.remove();
+    if (stopLoop) { stopLoop(); stopLoop = null; }
+    if (game) hooks.gameplayStop();
   };
   // Every input (keyboard or touch button) goes through these. While paused, input is ignored.
-  const press = (name) => { if (game && !paused) game.press(name); };
+  const press = (name) => { if (game && !isPaused()) game.press(name); };
   const release = (name) => { if (game) game.release(name); };
+
+  const setPause = (by) => {
+    pausedBy = by;
+    controls.setPaused(by !== null);
+    if (by === null) { hooks.gameplayStart(); status.textContent = ''; }
+    else { hooks.gameplayStop(); status.textContent = by === 'focus' ? 'Page se bahar gaye, game ruk gaya. Wapas aane par resume hoga.' : 'Ruka hua hai (paused). Resume dabayein.'; }
+  };
 
   const controls = mountControls(document, document.getElementById('pad'), {
     press,
     release,
     togglePause() {
       if (!game) return;
-      paused = !paused;
-      controls.setPaused(paused);
-      status.textContent = paused ? 'Ruka hua hai (paused). Resume dabayein.' : '';
+      setPause(isPaused() ? null : 'player');
     },
     toggleMute() {
       muted = !muted;
@@ -1064,27 +1309,44 @@ const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not
         ctx,
         storage,
         muted,
-        audioCtor: window.AudioContext || window.webkitAudioContext || null,
+        hooks,
+        audioCtor: audio.Ctor,
         onPrint: (line) => { out.textContent += line + '\n'; },
       });
       game.attach(loadJs(PROGRAM, { O, getField, setField, MgError }, game));
       game.start();
-      paused = false;
+      pausedBy = null;
       controls.setPaused(false);
-      stopLoop = startLoop(game, { isPaused: () => paused, onError: showError });
+      hooks.gameplayStart();
+      stopLoop = startLoop(game, { isPaused, onError: showError });
     } catch (err) {
       showError(err);
+      return;
     }
+    if (boot) boot.remove();
   }
 
+  // Browsers allow sound only after a tap or key press, so the first one opens the audio gate.
+  const unlockAudio = () => audio.unlock();
+  for (const type of ['pointerdown', 'touchend', 'keydown']) {
+    window.addEventListener(type, unlockAudio, { capture: true, passive: true });
+  }
+
+  // Keys: game keys go to the game; page keys (arrows, space, paging) never scroll the page.
+  const keyName = (e) => (e.key === ' ' ? 'Space' : e.key);
   window.addEventListener('keydown', (e) => {
-    const name = e.key === ' ' ? 'Space' : e.key;
-    if (KEYS.includes(name)) { e.preventDefault(); press(name); }
+    const name = keyName(e);
+    if (GAME_KEYS.includes(name) || PAGE_KEYS.includes(name)) e.preventDefault();
+    if (GAME_KEYS.includes(name)) press(name);
   });
   window.addEventListener('keyup', (e) => {
-    const name = e.key === ' ' ? 'Space' : e.key;
-    if (KEYS.includes(name)) release(name);
+    const name = keyName(e);
+    if (GAME_KEYS.includes(name)) release(name);
   });
+  window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+
   const pointer = (e, down) => {
     if (!game) return;
     const r = canvas.getBoundingClientRect();
@@ -1095,6 +1357,14 @@ const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not
   canvas.addEventListener('pointerdown', (e) => pointer(e, true));
   canvas.addEventListener('pointermove', (e) => pointer(e, e.buttons === 1));
   canvas.addEventListener('pointerup', (e) => pointer(e, false));
+  canvas.addEventListener('pointercancel', (e) => pointer(e, false));
+
+  // Leaving the tab or the frame pauses the game; coming back resumes it, but only if the
+  // game was paused by leaving (a pause the player chose stays until they resume).
+  watchFocus(window, document, {
+    onAway() { if (game && pausedBy === null) setPause('focus'); },
+    onBack() { if (pausedBy === 'focus') setPause(null); },
+  });
 
   start();
 
