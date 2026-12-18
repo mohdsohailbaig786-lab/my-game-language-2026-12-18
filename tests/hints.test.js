@@ -18,3 +18,8 @@ test('hint: "&&" tells the reader to write "and" (English and Roman Urdu), with 
 test('hint: a single "&" gets the same hint', () => {
   assert.match(errorFor('let a = 1\nlet b = a & 1\n'), /Use the word "and"/);
 });
+
+test('hint: "||" and "|" tell the reader to write "or"', () => {
+  assert.match(errorFor('let a = 1\nif a > 0 || a < 3 { print(a) }\n'), /Use the word "or" instead of "\|" or "\|\|" \(line 2, column 10\)/);
+  assert.match(errorFor('let a = 1 | 2\n', 'ur'), /"ya" likhein \(line 1, column 11\)/);
+});

@@ -96,6 +96,9 @@ export function lex(src, dialect = 'en') {
     if (ch === '&') {
       throw new MgError({ en: 'Use the word "and" instead of "&" or "&&"', ur: 'Ye "&" ya "&&" ki jagah "aur" likhein' }, { line, col });
     }
+    if (ch === '|') {
+      throw new MgError({ en: 'Use the word "or" instead of "|" or "||"', ur: 'Ye "|" ya "||" ki jagah "ya" likhein' }, { line, col });
+    }
     if (ONE_CHAR.includes(ch)) {
       tokens.push({ type: 'op', value: ch, text: ch, line, col });
       i++;
