@@ -1,0 +1,292 @@
+// Sky Hop: ek chhota kirdar aasmaan ke plateformon ke beech kood kar sikke jama karta hai aur sunehri jhande tak pahunchta hai.
+// Arrow keys se chalta hai. Space ya Up se kood-ta hai. 3 level hain. Neeche gir jaane par ek zindagi jaati hai
+// aur aap level ki shuruaat par wapas aate hain. 3 zindagiyan khatam hon to khel khatam.
+// Enter dabayein ya touch karein to shuru ho, aur khel khatam hone ke baad phir se.
+
+rakho hopPic = sprite("..a..\n.aaa.\naaaaa\na.a.a", { a: "#38bdf8" })
+rakho coinPic = animSprite("..yy..\n.yyyy.\nyyyyyy\n.yyyy.\n..yy..\n\n...yy.\n...yy.\n...yy.\n...yy.\n...yy.", { y: "#fde047" })
+
+rakho level = 1
+rakho platforms = newList()
+rakho coins = newList()
+rakho flag = { x: 0, y: 0, w: 20, h: 40 }
+rakho startX = 20
+rakho startY = 360
+rakho player = { x: 20, y: 360, vy: 0, ground: sach }
+rakho score = 0
+rakho lives = 3
+
+// Ek plateform joreta hai. y us ki upar wali kinaar hai.
+kaam addPlat(x, y, w) {
+  push(platforms, { x: x, y: y, w: w })
+}
+
+// Ek sikka joreta hai. Us ka dabba 12 chauda aur 10 uncha hai, to y us dabbe ka upar wala hissa hai.
+kaam addCoin(x, y) {
+  push(coins, { x: x, y: y, alive: sach })
+}
+
+// Level n ke plateform, sikke aur jhanda lagata hai, aur kirdar ko us ki shuruaat par le jata hai.
+// Level 1 mein zameen mein khaali jagah hai. Level 2 aur 3 mein zameen nahi, to ek plateform se agle par kudna parta hai.
+kaam loadLevel(n) {
+  platforms = newList()
+  coins = newList()
+  agar n == 1 {
+    startX = 20
+    startY = 360
+    addPlat(0, 372, 120)
+    addPlat(150, 372, 170)
+    addPlat(40, 326, 70)
+    addPlat(150, 290, 80)
+    addPlat(240, 250, 70)
+    addCoin(60, 310)
+    addCoin(170, 274)
+    addCoin(260, 234)
+    addCoin(200, 356)
+    flag = { x: 282, y: 210, w: 20, h: 40 }
+  }
+  agar n == 2 {
+    startX = 20
+    startY = 348
+    addPlat(0, 360, 90)
+    addPlat(120, 330, 70)
+    addPlat(220, 296, 80)
+    addPlat(130, 262, 60)
+    addPlat(20, 226, 80)
+    addPlat(150, 196, 70)
+    addPlat(240, 160, 70)
+    addCoin(40, 344)
+    addCoin(150, 314)
+    addCoin(240, 280)
+    addCoin(150, 246)
+    addCoin(40, 210)
+    flag = { x: 280, y: 120, w: 20, h: 40 }
+  }
+  agar n == 3 {
+    startX = 10
+    startY = 356
+    addPlat(0, 368, 70)
+    addPlat(100, 340, 60)
+    addPlat(200, 318, 50)
+    addPlat(120, 282, 50)
+    addPlat(140, 240, 60)
+    addPlat(250, 276, 60)
+    addPlat(262, 236, 50)
+    addPlat(190, 196, 60)
+    addPlat(110, 160, 60)
+    addCoin(30, 352)
+    addCoin(120, 324)
+    addCoin(220, 302)
+    addCoin(130, 266)
+    addCoin(270, 260)
+    addCoin(210, 180)
+    flag = { x: 130, y: 120, w: 20, h: 40 }
+  }
+  respawn()
+}
+
+// Khel ki nayi shuruaat: level 1, teen zindagiyan, score zero.
+kaam newGame() {
+  level = 1
+  score = 0
+  lives = 3
+  loadLevel(1)
+  timerSet("banner", 90)
+}
+
+// Kirdar ko us level ki shuruaat par wapas rakhta hai, zameen ya plateform par khada hua.
+kaam respawn() {
+  player.x = startX
+  player.y = startY
+  player.vy = 0
+  player.ground = sach
+}
+
+// Arrow keys se bayen aur daayen chalta hai. Kirdar screen se bahar nahi jata.
+kaam move() {
+  agar keyDown("ArrowLeft") {
+    player.x = player.x - 3
+  }
+  agar keyDown("ArrowRight") {
+    player.x = player.x + 3
+  }
+  player.x = clamp(player.x, 0, 305)
+}
+
+// Space ya Up se kood-ta hai, lekin sirf tab jab kirdar plateform par khada ho.
+kaam jump() {
+  agar (keyDown("Space") ya keyDown("ArrowUp")) aur player.ground {
+    player.vy = -11
+    player.ground = jhoot
+    sound("jump")
+  }
+}
+
+// Gravity kirdar ko neeche kheenchti hai. Kirdar plateform par tabhi utarta hai jab is step se pehle
+// us ka neeche wala hissa us plateform ki upar wali kinaar se oopar tha, to kabhi kisi plateform se neeche nahi girta.
+// Screen se neeche jaana ek zindagi kharch karta hai.
+kaam fall() {
+  player.vy = min(player.vy + 1, 12)
+  rakho oldBottom = player.y + 12
+  player.y = player.y + player.vy
+  player.ground = jhoot
+  agar player.vy >= 0 {
+    dohrao p mein platforms {
+      agar player.x + 15 > p.x aur player.x < p.x + p.w aur oldBottom <= p.y aur player.y + 12 >= p.y {
+        player.y = p.y - 12
+        player.vy = 0
+        player.ground = sach
+      }
+    }
+  }
+  agar player.y > 400 {
+    lives = lives - 1
+    sound("hit")
+    shake(4)
+    respawn()
+  }
+}
+
+// Sikke ko chhoone par wo le liya jata hai, 10 score milte hain aur sunehri bindiyon ka dhamaka hota hai.
+kaam collect() {
+  dohrao c mein coins {
+    agar c.alive aur hit(player.x, player.y, 15, 12, c.x, c.y, 12, 10) {
+      c.alive = jhoot
+      score = score + 10
+      sound("coin")
+      burst(c.x + 6, c.y + 5, "gold", 12, 30)
+    }
+  }
+}
+
+// Sach hai agar kirdar sunehri jhanda ko chhu raha ho.
+kaam flagReached() {
+  wapas hit(player.x, player.y, 15, 12, flag.x, flag.y, flag.w, flag.h)
+}
+
+// Is level mein kitne sikke abhi screen par hain.
+kaam coinsLeft() {
+  rakho n = 0
+  dohrao c mein coins {
+    agar c.alive {
+      n = n + 1
+    }
+  }
+  wapas n
+}
+
+// Batata hai ki jhanda kis taraf hai. sign() kirdar aur jhande ka muqabla karta hai.
+kaam goalHint() {
+  agar sign(flag.x - player.x) > 0 {
+    wapas "Jhanda daayen taraf hai"
+  }
+  wapas "Jhanda baayen taraf hai"
+}
+
+kaam draw() {
+  clear("#0f172a")
+  dohrao p mein platforms {
+    rect(p.x, p.y, p.w, 10, "#475569")
+  }
+  dohrao c mein coins {
+    agar c.alive {
+      drawFrame(coinPic, animFrame(coinPic, 8), c.x, c.y, 2)
+    }
+  }
+  rect(flag.x, flag.y, flag.w, flag.h, "#facc15")
+  drawSprite(hopPic, player.x, player.y, 3)
+  text("Level " + level + " / 3   Zindagiyan " + lives, 8, 20, "white")
+  text("Score " + score + "   Best " + bestScore(), 8, 40, "white")
+  text("Sikke baaki " + coinsLeft(), 8, 60, "white")
+  text(goalHint(), 8, 380, "#94a3b8")
+  agar timerLeft("banner") > 0 {
+    text("Level " + level, 120, 180, "white")
+  }
+}
+
+manzar title {
+  dakhil {
+  }
+  har frame {
+    clear("#0f172a")
+    text("Sky Hop", 110, 150, "white")
+    text("Arrow keys se chalein, Space se kood", 40, 190, "white")
+    text("3 level mein sunehri jhanda tak pahunchein", 30, 215, "white")
+    text("Enter ya touch se shuru karein", 55, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar play {
+  dakhil {
+    newGame()
+  }
+  har frame {
+    move()
+    jump()
+    fall()
+    collect()
+    draw()
+    agar flagReached() {
+      score = score + 100
+      sound("coin")
+      agar level == 3 {
+        badlo win
+      } warna {
+        level = level + 1
+        loadLevel(level)
+        timerSet("banner", 90)
+      }
+    }
+    agar lives <= 0 {
+      badlo over
+    }
+  }
+}
+
+manzar win {
+  dakhil {
+    saveBest(score)
+    sound("win")
+  }
+  har frame {
+    clear("#0f172a")
+    text("Aap teeno levels mein jhande tak pahunche", 20, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch se phir khelein", 30, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar over {
+  dakhil {
+    saveBest(score)
+    reportGameOver(score)
+    sound("over")
+    shake(6)
+  }
+  har frame {
+    clear("#0f172a")
+    text("Khel khatam", 100, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch se phir khelein", 30, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}

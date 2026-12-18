@@ -26,6 +26,7 @@ import './zip.test.js';
 import './portalcheck.test.js';
 import './storetext.test.js';
 import './const-sign.test.js';
+import './sky-hop.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);
