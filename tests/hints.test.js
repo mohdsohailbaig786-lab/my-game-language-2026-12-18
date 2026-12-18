@@ -177,3 +177,10 @@ test('hint: "filter" is not Mirza, the hint says to use a for loop with if and p
   assert.ok(errorFor('let a = filter(1, 2)\n').endsWith('Mirza has no "filter". To keep only some items, use a for loop with if and push (line 1, column 9)'));
   assert.ok(errorFor('rakho a = filter(1, 2)\n', 'ur').endsWith('Mirza mein "filter" nahi hota. Kuch items chunne ke liye dohrao aur agar ke saath push use karein (line 1, column 11)'));
 });
+
+test('hint: "Math.floor" is not Mirza, the hint names the plain math words (English and Roman Urdu)', () => {
+  assert.ok(errorFor('let a = Math.floor(2.5)\n').endsWith('Mirza has no "Math". For rounding down use floor(x), for the square root use sqrt(x), for the absolute value use abs(x) (line 1, column 9)'));
+  assert.ok(errorFor('rakho a = Math.floor(2.5)\n', 'ur').endsWith('Mirza mein "Math" nahi hota. Neeche round karne ke liye floor(x), square root ke liye sqrt(x), absolute value ke liye abs(x) likhein (line 1, column 11)'));
+  // The plain word the hint names is a real Mirza built-in.
+  assert.equal(check('let a = floor(2.5)\nprint(a)\n', { dialect: 'en' }).ok, true);
+});

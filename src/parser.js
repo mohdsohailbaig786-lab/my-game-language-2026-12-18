@@ -16,6 +16,12 @@ const OTHER_LANGUAGE_WORDS = new Map([
   ['console', { en: 'Mirza has no "console". To show a value on screen, use print(value)', ur: 'Mirza mein "console" nahi hota. Value dikhane ke liye likhein: likho(value)' }],
 ]);
 
+// "Math" is a JavaScript habit. Mirza has the same math as plain words.
+const MATH_WORD = {
+  en: 'Mirza has no "Math". For rounding down use floor(x), for the square root use sqrt(x), for the absolute value use abs(x)',
+  ur: 'Mirza mein "Math" nahi hota. Neeche round karne ke liye floor(x), square root ke liye sqrt(x), absolute value ke liye abs(x) likhein',
+};
+
 export function parse(tokens) {
   let p = 0;
   let loopCount = 0;
@@ -287,6 +293,7 @@ export function parse(tokens) {
   // After a value, ".name" reads a record field. Chains like player.pos.x work too.
   function parsePostfix(expr) {
     let e = expr;
+    if (e.t === 'Var' && e.name === 'Math' && isOp('.')) fail(MATH_WORD, e);
     while (isOp('.')) {
       next();
       const nameTok = expectId({ en: 'a field name after "."', ur: 'nuqte (.) ke baad field ka naam' });
