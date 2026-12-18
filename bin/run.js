@@ -8,9 +8,14 @@ import { createGame, dialectFor } from '../src/mirza.js';
 import { MgError } from '../src/errors.js';
 
 const args = process.argv.slice(2);
+const USAGE = 'Kaise use karein: node bin/run.js game.mg [--frames 300] [--press ArrowLeft@30]';
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
 const file = args.find((a) => !a.startsWith('--'));
 if (!file) {
-  console.error('Kaise use karein: node bin/run.js game.mg [--frames 300] [--press ArrowLeft@30]');
+  console.error(USAGE);
   process.exit(2);
 }
 const opt = (name, fallback) => {

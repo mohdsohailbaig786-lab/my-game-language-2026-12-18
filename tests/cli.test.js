@@ -80,3 +80,11 @@ test('check: --help explains the usage and exits 0; no file at all exits 2 with 
   assert.equal(none.status, 2);
   assert.ok(none.out.includes('Kaise use karein: node bin/check.js game.mg (ya game.mgur)'), none.out);
 });
+
+test('run: --help explains the usage and exits 0', () => {
+  const help = run('run.js', ['--help']);
+  assert.equal(help.status, 0);
+  assert.ok(help.out.includes('Kaise use karein: node bin/run.js game.mg [--frames 300] [--press ArrowLeft@30]'), help.out);
+  assert.equal(run('run.js', ['-h']).status, 0);
+  assert.equal(run('run.js', []).status, 2);
+});
