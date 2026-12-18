@@ -165,6 +165,25 @@ for (const d of DIALECTS) {
     assert.equal(log.length > 0, true);
   });
 
+  test(tag('a ship that runs into your ship costs one life, is removed, and plays the hit sound'), () => {
+    const log = [];
+    const made = start(d.file, d.dialect, { audioCtor: fakeAudio(log) });
+    step(made, ['Enter']);
+    // Wait for the first ship to spawn, then move it onto our ship.
+    for (let i = 0; i < 40; i++) step(made);
+    const g = globalsOf(made.vm);
+    assert.equal(g.enemies.length > 0, true);
+    const target = g.enemies[0];
+    target.x = g.player.x;
+    target.y = g.player.y;
+    const before = log.length;
+    step(made);
+    const after = globalsOf(made.vm);
+    assert.equal(after.lives, 2);
+    assert.equal(after.enemies.includes(target), false);
+    assert.equal(log.length > before, true);
+  });
+
   test(tag('the same keys replay to the same game state'), () => {
     const src = load(d.file);
     const first = createGame(src, { dialect: d.dialect, seed: 11 });

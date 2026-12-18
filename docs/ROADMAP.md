@@ -18,7 +18,9 @@
 - Sprites: text ki grid se (`sprite`, `drawSprite`, `spriteWidth`, `spriteHeight`, `tileAt`)
 - Named sounds: `sound("coin")` jaise 8 tayyar effects, galat naam par friendly error
 - Shooter example (English aur Roman Urdu): title, khel, game over, lives, best score, cooldown, aur record/replay
-- Tests ab 186 hain (`npm test`), jin mein shooter dono dialects mein chalta hai
+- Coin hop example (English aur Roman Urdu): records, plateform par kood, animated sprites, particles, sounds, 6 sikke ka jeet wala screen, teen zindagiyan, game over; tests dono dialects mein
+- Shooter test: jahaz ka dushman se takrana (zindagi ghatna, dushman hatna, sound)
+- Tests ab 258 hain (`npm test`), jin mein shooter aur coin hop dono dialects mein chalte hain
 - Particles: `burst(x, y, color, count, life)` aur `particleCount()`, scene ke andar, cap ke saath (60 per burst, 300 kul), seeded random se replay ke saath same, dono dialects mein
 - Sprite animation: `animSprite` (2 se 16 frames, khali line se alag), `drawFrame`, `animFrame(s, every)`, `spriteFrames`, dono dialects mein
 - Roman Urdu ke error messages (`.mgur` mein): error, "Did you mean" aur warnings Roman Urdu mein, line aur column wahi; `.mg` mein English. Jis message mein Roman Urdu na ho, wo English mein hi aata hai

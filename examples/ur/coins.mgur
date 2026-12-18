@@ -1,0 +1,221 @@
+// Sikka jumping: ek chhota kirdar plateforms ke beech kood kar sikke jama karta hai.
+// Arrow keys se chalta hai. Space ya Up se kood-ta hai. Ek bug zameen par chalta hai, aur agar wo aap ko chhu le
+// to ek zindagi jaati hai aur aap shuru par wapas aate hain, thodi der ke liye mehfooz. 6 sikke jama karein to jeet.
+// 3 zindagiyan hain. Best score is device par save hota hai.
+// Enter dabayein ya touch karein to shuru ho, aur khel khatam hone ke baad phir se.
+
+rakho coinPic = animSprite("..yy..\n.yyyy.\nyyyyyy\n.yyyy.\n..yy..\n\n...yy.\n...yy.\n...yy.\n...yy.\n...yy.", { y: "#fde047" })
+rakho playerPic = sprite("..a..\n.aaa.\naaaaa\na.a.a", { a: "#38bdf8" })
+rakho walkPic = animSprite("bbbbb\nbbbbb\nb.b.b\n.b.b.\n\nbbbbb\nbbbbb\nb.b.b\nb...b", { b: "#f87171" })
+
+rakho platforms = newList()
+push(platforms, { x: 0, y: 372, w: 320 })
+push(platforms, { x: 20, y: 322, w: 90 })
+push(platforms, { x: 210, y: 322, w: 90 })
+push(platforms, { x: 110, y: 272, w: 100 })
+push(platforms, { x: 20, y: 222, w: 90 })
+push(platforms, { x: 210, y: 222, w: 90 })
+
+rakho player = { x: 150, y: 360, vy: 0, ground: sach }
+rakho coins = newList()
+rakho walkers = newList()
+rakho score = 0
+rakho lives = 3
+
+// Kirdar ko zameen par wapas rakhta hai, aur thodi der ke liye mehfooz karta hai taake bug turant na takraye.
+kaam respawn() {
+  player.x = 150
+  player.y = 360
+  player.vy = 0
+  player.ground = sach
+  timerSet("safe", 90)
+}
+
+// Naya khel shuru karta hai: saare sikke wapas, bug zameen par, teen zindagiyan.
+kaam reset() {
+  coins = newList()
+  dohrao p mein platforms {
+    push(coins, { x: p.x + 40, y: p.y - 16, alive: sach })
+  }
+  walkers = newList()
+  push(walkers, { x: 290, y: 360, dir: -1 })
+  score = 0
+  lives = 3
+  respawn()
+}
+
+// Arrow keys se left aur right chalta hai. Kirdar screen se bahar nahi jaata.
+kaam move() {
+  agar keyDown("ArrowLeft") {
+    player.x = player.x - 3
+  }
+  agar keyDown("ArrowRight") {
+    player.x = player.x + 3
+  }
+  player.x = clamp(player.x, 0, 305)
+}
+
+// Space ya Up se kood-ta hai, lekin sirf jab kirdar plateform par khada ho.
+kaam jump() {
+  agar (keyDown("Space") ya keyDown("ArrowUp")) aur player.ground {
+    player.vy = -11
+    player.ground = jhoot
+    sound("jump")
+  }
+}
+
+// Gravity kirdar ko neeche kheenchti hai. Kirdar plateform par tabhi utarta hai jab is step se pehle
+// uska neeche wala hissa us plateform ke upar tha, is liye wo kisi plateform ke aar-paar nahi girta.
+kaam fall() {
+  player.vy = min(player.vy + 1, 12)
+  rakho oldBottom = player.y + 12
+  player.y = player.y + player.vy
+  player.ground = jhoot
+  agar player.vy >= 0 {
+    dohrao p mein platforms {
+      agar player.x + 15 > p.x aur player.x < p.x + p.w aur oldBottom <= p.y aur player.y + 12 >= p.y {
+        player.y = p.y - 12
+        player.vy = 0
+        player.ground = sach
+      }
+    }
+  }
+}
+
+// Sikke ko chhoone par wo le liya jata hai, 10 point milte hain, aur sunehri dhabbe nikalte hain.
+kaam collect() {
+  dohrao c mein coins {
+    agar c.alive aur hit(player.x, player.y, 15, 12, c.x, c.y, 12, 10) {
+      c.alive = jhoot
+      score = score + 10
+      sound("coin")
+      burst(c.x + 6, c.y + 5, "gold", 12, 30)
+    }
+  }
+}
+
+// Bug zameen par chalta hai aur deewar par mud jaata hai. Usse takrane par ek zindagi jaati hai,
+// aur kirdar shuru par wapas aata hai.
+kaam walk() {
+  dohrao w mein walkers {
+    w.x = w.x + w.dir
+    agar w.x < 0 ya w.x > 305 {
+      w.dir = 0 - w.dir
+    }
+    agar timerDone("safe") aur hit(player.x, player.y, 15, 12, w.x, w.y, 15, 12) {
+      lives = lives - 1
+      sound("hit")
+      shake(4)
+      burst(player.x + 7, player.y + 6, "red", 14, 25)
+      respawn()
+    }
+  }
+}
+
+// Abhi screen par kitne sikke baaki hain.
+kaam coinsLeft() {
+  rakho n = 0
+  dohrao c mein coins {
+    agar c.alive {
+      n = n + 1
+    }
+  }
+  wapas n
+}
+
+kaam draw() {
+  clear("#0f172a")
+  dohrao p mein platforms {
+    rect(p.x, p.y, p.w, 10, "#475569")
+  }
+  dohrao c mein coins {
+    agar c.alive {
+      drawFrame(coinPic, animFrame(coinPic, 8), c.x, c.y, 2)
+    }
+  }
+  dohrao w mein walkers {
+    drawFrame(walkPic, animFrame(walkPic, 12), w.x, w.y, 3)
+  }
+  drawSprite(playerPic, player.x, player.y, 3)
+  text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
+  text("Zindagi " + lives + "  Sikke baaki " + coinsLeft(), 8, 40, "white")
+}
+
+manzar title {
+  dakhil {
+  }
+  har frame {
+    clear("#0f172a")
+    text("Sikka Jumping", 100, 150, "white")
+    text("Arrow keys chalayein, Space kood-ta hai", 30, 190, "white")
+    text("6 sikke jama karein", 80, 215, "white")
+    text("Enter ya touch karein to shuru", 45, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar play {
+  dakhil {
+    reset()
+  }
+  har frame {
+    move()
+    jump()
+    fall()
+    collect()
+    walk()
+    draw()
+    agar coinsLeft() == 0 {
+      badlo win
+    }
+    agar lives <= 0 {
+      badlo over
+    }
+  }
+}
+
+manzar win {
+  dakhil {
+    saveBest(score)
+    sound("win")
+  }
+  har frame {
+    clear("#0f172a")
+    text("Aap ne sare sikke jama kar liye", 35, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch karein, phir khelein", 30, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}
+
+manzar over {
+  dakhil {
+    saveBest(score)
+    sound("over")
+    shake(6)
+  }
+  har frame {
+    clear("#0f172a")
+    text("Game over", 100, 150, "white")
+    text("Score " + score, 100, 180, "white")
+    text("Best " + bestScore(), 100, 200, "white")
+    text("Enter ya touch karein, phir khelein", 25, 240, "white")
+  }
+  jab key "Enter" {
+    badlo play
+  }
+  jab touch {
+    badlo play
+  }
+}

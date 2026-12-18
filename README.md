@@ -30,6 +30,8 @@ every frame {
 - `examples/ur/dodge.mgur`: wahi dodge game, Roman Urdu mein.
 - `examples/shooter.mg`: space shooter. Jahaz neeche se goli chalata hai, dushman jahaz upar se aate hain. Records, scenes (title, khel, game over), sprites, sounds, timers aur saved best score ka istemal hai.
 - `examples/ur/shooter.mgur`: wahi shooter game, Roman Urdu mein.
+- `examples/coins.mg`: sikka jumping (coin hop). Character plateforms par kood kar 6 sikke jama karta hai. Ek bug zameen par chalta hai, usse takrane par ek zindagi jaati hai. Records, title, khel, jeet aur game over screens, animated sprites, particles aur sounds ka istemal hai.
+- `examples/ur/coins.mgur`: wahi sikka jumping game, Roman Urdu mein.
 
 ## Kaise chalayein
 
