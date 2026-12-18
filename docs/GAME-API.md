@@ -55,6 +55,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `floor(n)`, `ceil(n)`, `round(n)`: decimal number ko neeche, upar, ya qareeb ke poore number par le jata hai.
 - `sqrt(n)`: square root. Manfi number par error.
 - `sin(n)`, `cos(n)`: radian mein.
+- `pow(a, b)`: `a` ko `b` ki power tak. `pow(2, 10)` ka matlab 1024.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

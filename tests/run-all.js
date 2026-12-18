@@ -28,6 +28,7 @@ import './storetext.test.js';
 import './const-sign.test.js';
 import './sky-hop.test.js';
 import './brick-breaker.test.js';
+import './builtins-next.test.js';
 import './errorview.test.js';
 import './hints.test.js';
 import './cli.test.js';

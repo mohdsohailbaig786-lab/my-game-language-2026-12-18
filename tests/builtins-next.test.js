@@ -1,0 +1,39 @@
+// New built-ins: each program runs on the VM and on the JavaScript backend, and both must print the same.
+import { test, assert } from './harness.js';
+import { createGame } from '../src/mirza.js';
+import { compileToJs } from '../src/jsbackend.js';
+import { loadJs } from '../src/jsload.js';
+import { O, getField, setField } from '../src/ops.js';
+import { MgError } from '../src/errors.js';
+import { Game } from '../src/game.js';
+
+function printedBoth(src, dialect = 'en') {
+  const vmOut = [];
+  const { game } = createGame(src, { dialect, seed: 7, onPrint: (l) => vmOut.push(l) });
+  game.start();
+
+  const jsOut = [];
+  const jsGame = new Game({ seed: 7, onPrint: (l) => jsOut.push(l) });
+  const backend = loadJs(compileToJs(src, { dialect }), { O, getField, setField, MgError }, jsGame);
+  jsGame.attach(backend);
+  jsGame.start();
+
+  assert.deepEqual(jsOut, vmOut, 'the JavaScript backend prints the same as the VM');
+  return vmOut;
+}
+
+// The friendly error a program stops with (both runs must stop the same way).
+function errorOf(src, dialect = 'en') {
+  try {
+    printedBoth(src, dialect);
+  } catch (err) {
+    if (err instanceof MgError) return err.format();
+    throw err;
+  }
+  assert.fail('the program should have stopped with an error');
+  return '';
+}
+
+test('pow gives a number raised to a power', () => {
+  assert.deepEqual(printedBoth('print(pow(2, 10))\nprint(pow(9, 0.5))\nprint(pow(5, 0))\n'), ['1024', '3', '1']);
+});
