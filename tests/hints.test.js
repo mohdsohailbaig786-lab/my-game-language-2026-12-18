@@ -149,3 +149,8 @@ test('hint: "=>" is not Mirza, the hint says to write a fn (English and Roman Ur
   assert.ok(errorFor('let f = (x) => x\n').endsWith('Mirza has no "=>" arrow. To make a function, write: fn name(x) { ... } (line 1, column 13)'));
   assert.ok(errorFor('rakho f = (x) => x\n', 'ur').endsWith('Mirza mein "=>" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... } (line 1, column 15)'));
 });
+
+test('hint: "append" is not Mirza, the hint says to use push (English and Roman Urdu)', () => {
+  assert.ok(errorFor('let a = append(1, 2)\n').endsWith('Mirza has no "append". To add a value to a list, use push(list, value) (line 1, column 9)'));
+  assert.ok(errorFor('rakho a = append(1, 2)\n', 'ur').endsWith('Mirza mein "append" nahi hota. List mein value dalne ke liye push(list, value) likhein (line 1, column 11)'));
+});

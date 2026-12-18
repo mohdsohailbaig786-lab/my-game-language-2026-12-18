@@ -24,8 +24,11 @@ const nothingWord = (name) => ({
   en: `"${name}" is not a Mirza word. Mirza has no empty value, so give a value like 0 or ""`,
   ur: `"${name}" Mirza ka lafz nahi hai. Mirza mein khali value nahi hoti, jaise 0 ya "" likhein`,
 });
+// Says the Mirza way for a function name that other languages use.
+const wordFor = (en, ur) => () => ({ en, ur });
 export const FOREIGN_WORDS = new Map([
   ['null', nothingWord], ['nil', nothingWord], ['None', nothingWord], ['undefined', nothingWord], ['NULL', nothingWord],
+  ['append', wordFor("Mirza has no \"append\". To add a value to a list, use push(list, value)", "Mirza mein \"append\" nahi hota. List mein value dalne ke liye push(list, value) likhein")],
 ]);
 
 // Built-in names that can also be written in a dialect (game API names stay English).
