@@ -18,16 +18,17 @@ const opt = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 // A number option must be a whole number, at least min. Anything else stops with a friendly message.
-const whole = (name, value, min) => {
+const whole = (name, value, min = -Infinity) => {
   const n = Number(value);
   if (value === undefined || value.trim() === '' || !Number.isInteger(n) || n < min) {
-    console.error(`Galti: --${name} ke baad ${min} ya us se bada poora number likhein (aap ne "${value ?? ''}" likha)`);
+    const need = min >= 0 ? `${min} ya us se bada poora number` : 'poora number';
+    console.error(`Galti: --${name} ke baad ${need} likhein (aap ne "${value ?? ''}" likha)`);
     process.exit(2);
   }
   return n;
 };
 const frames = whole('frames', opt('frames', '300'), 0);
-const seed = Number(opt('seed', 1));
+const seed = whole('seed', opt('seed', '1'));
 const presses = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--press') {

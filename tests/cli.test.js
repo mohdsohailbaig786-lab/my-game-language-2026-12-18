@@ -36,3 +36,10 @@ test('run: --frames must be a whole number, 0 or more', () => {
   assert.equal(zero.status, 0, zero.out);
   assert.ok(zero.out.includes('Ho gaya: 0 frames.'), zero.out);
 });
+
+test('run: --seed must be a whole number (negative is fine)', () => {
+  const bad = run('run.js', ['examples/coins.mg', '--seed', 'abc']);
+  assert.equal(bad.status, 2);
+  assert.ok(bad.out.includes('Galti: --seed ke baad poora number likhein (aap ne "abc" likha)'), bad.out);
+  assert.equal(run('run.js', ['examples/coins.mg', '--seed', '-3', '--frames', '1']).status, 0);
+});
