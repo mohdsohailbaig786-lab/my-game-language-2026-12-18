@@ -184,6 +184,7 @@ const DEFS = [
   ['sin', 'n', (g, v) => Math.sin(v)],
   ['cos', 'n', (g, v) => Math.cos(v)],
   ['pow', 'nn', (g, a, b) => Math.pow(a, b)],
+  ['lerp', 'nnn', (g, a, b, t) => a + (b - a) * t],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

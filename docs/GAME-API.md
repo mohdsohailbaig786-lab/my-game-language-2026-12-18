@@ -56,6 +56,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `sqrt(n)`: square root. Manfi number par error.
 - `sin(n)`, `cos(n)`: radian mein.
 - `pow(a, b)`: `a` ko `b` ki power tak. `pow(2, 10)` ka matlab 1024.
+- `lerp(a, b, t)`: `a` aur `b` ke beech ka point. `t` 0 par `a`, 1 par `b` hota hai. `t` 0.5 ho to beech mein.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

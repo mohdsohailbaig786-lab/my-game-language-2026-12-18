@@ -37,3 +37,7 @@ function errorOf(src, dialect = 'en') {
 test('pow gives a number raised to a power', () => {
   assert.deepEqual(printedBoth('print(pow(2, 10))\nprint(pow(9, 0.5))\nprint(pow(5, 0))\n'), ['1024', '3', '1']);
 });
+
+test('lerp gives the point between two numbers, t from 0 to 1', () => {
+  assert.deepEqual(printedBoth('print(lerp(0, 10, 0.25))\nprint(lerp(2, 4, 1))\nprint(lerp(2, 4, 0))\n'), ['2.5', '4', '2']);
+});
