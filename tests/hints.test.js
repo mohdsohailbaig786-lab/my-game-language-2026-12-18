@@ -86,3 +86,8 @@ test('hint: "#" comments are refused, and the hint says to use //', () => {
   assert.match(errorFor('let a = 1\n# a comment\n'), /Mirza comments start with \/\/ \(two slashes\), not # \(line 2, column 1\)/);
   assert.match(errorFor('rakho a = 1\n# comment\n', 'ur'), /Mirza mein comment \/\/ se shuru hota hai, # se nahi \(line 2, column 1\)/);
 });
+
+test('hint: a backtick gets the double-quote hint, in both languages', () => {
+  assert.match(errorFor('let a = `x`\n'), /Text goes in double quotes \("\), not in backticks\. Join pieces with \+ \(line 1, column 9\)/);
+  assert.match(errorFor('rakho a = `x`\n', 'ur'), /Text ke liye double quote \("\) lagayein, backtick nahi\. Tukde \+ se jorein \(line 1, column 11\)/);
+});
