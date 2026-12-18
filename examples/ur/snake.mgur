@@ -10,6 +10,10 @@ rakho dx = 1
 rakho dy = 0
 rakho badhao = 0
 rakho waqt = 0
+rakho muda = jhoot
+rakho agla = jhoot
+rakho aglaX = 0
+rakho aglaY = 0
 rakho score = 0
 rakho khatam = jhoot
 rakho khanaX = 0
@@ -44,6 +48,8 @@ kaam naya() {
   dy = 0
   badhao = 0
   waqt = 0
+  muda = jhoot
+  agla = jhoot
   score = 0
   khatam = jhoot
   khanaRakho()
@@ -55,12 +61,23 @@ kaam khelKhatam() {
   shake(6)
 }
 
-// Saanp apni gardan par wapas nahi mud sakta.
+// Ek qadam mein ek mor use hota hai. Agle qadam se pehle doosri jaldi wali key yaad rehti hai aur
+// agle qadam par lagti hai, to Up phir Left jaisi tez morein gum nahi hotin. Saanp seedha ulta
+// nahi mud sakta, aur wahi disha dobara dabane se kuch nahi hota.
 kaam mor(nx, ny) {
-  rakho ulti = size(jismX) > 1 aur at(jismX, 0) + nx == at(jismX, 1) aur at(jismY, 0) + ny == at(jismY, 1)
-  agar nahi ulti {
+  rakho ulti = nx == 0 - dx aur ny == 0 - dy
+  rakho wahi = nx == dx aur ny == dy
+  agar ulti ya wahi {
+    wapas 0
+  }
+  agar nahi muda {
     dx = nx
     dy = ny
+    muda = sach
+  } warna {
+    aglaX = nx
+    aglaY = ny
+    agla = sach
   }
 }
 
@@ -104,6 +121,13 @@ kaam qadam() {
   }
   agar kha {
     khanaRakho()
+  }
+  muda = jhoot
+  agar agla {
+    dx = aglaX
+    dy = aglaY
+    agla = jhoot
+    muda = sach
   }
 }
 

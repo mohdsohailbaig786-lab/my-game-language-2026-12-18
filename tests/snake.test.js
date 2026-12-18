@@ -82,6 +82,24 @@ for (const d of DIALECTS) {
     assert.deepEqual(cells(made, d)[0], [4, 11]);
   });
 
+  test(`${d.label} snake: two quick turns before one move are both used`, () => {
+    const made = start();
+    // Heading right: Up on frame 0 and Left on frame 1, before the first move at frame 5.
+    play(made, { 0: ['ArrowUp'], 1: ['ArrowLeft'] }, 6);
+    assert.deepEqual(cells(made, d)[0], [5, 11], 'first move goes up');
+    play(made, {}, 6);
+    assert.deepEqual(cells(made, d)[0], [4, 11], 'second move goes left');
+    assert.equal(get(made, d.names.over), false);
+  });
+
+  test(`${d.label} snake: pressing the same direction twice, or straight back, changes nothing`, () => {
+    const made = start();
+    play(made, { 0: ['ArrowUp'], 1: ['ArrowUp'], 2: ['ArrowDown'] }, 6);
+    assert.deepEqual(cells(made, d)[0], [5, 11]);
+    play(made, {}, 6);
+    assert.deepEqual(cells(made, d)[0], [5, 10], 'still going up');
+  });
+
   test(`${d.label} snake: it cannot turn straight back onto its own neck`, () => {
     const made = start();
     play(made, { 0: ['ArrowLeft'] }, 6);

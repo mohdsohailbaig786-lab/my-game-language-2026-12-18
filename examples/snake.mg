@@ -10,6 +10,10 @@ let dx = 1
 let dy = 0
 let grow = 0
 let timer = 0
+let turned = false
+let hasNext = false
+let nextX = 0
+let nextY = 0
 let score = 0
 let over = false
 let foodX = 0
@@ -44,6 +48,8 @@ fn reset() {
   dy = 0
   grow = 0
   timer = 0
+  turned = false
+  hasNext = false
   score = 0
   over = false
   placeFood()
@@ -55,12 +61,23 @@ fn endGame() {
   shake(6)
 }
 
-// A snake cannot turn straight back onto its own neck.
+// One turn is used per move. A second quick key press before the next move is kept and used
+// on the move after, so fast turns like Up then Left are not lost. A snake cannot turn straight
+// back on itself, and pressing the same direction again does nothing.
 fn turn(nx, ny) {
-  let reverse = size(xs) > 1 and at(xs, 0) + nx == at(xs, 1) and at(ys, 0) + ny == at(ys, 1)
-  if not reverse {
+  let reverse = nx == 0 - dx and ny == 0 - dy
+  let same = nx == dx and ny == dy
+  if reverse or same {
+    return 0
+  }
+  if not turned {
     dx = nx
     dy = ny
+    turned = true
+  } else {
+    nextX = nx
+    nextY = ny
+    hasNext = true
   }
 }
 
@@ -104,6 +121,13 @@ fn step() {
   }
   if eat {
     placeFood()
+  }
+  turned = false
+  if hasNext {
+    dx = nextX
+    dy = nextY
+    hasNext = false
+    turned = true
   }
 }
 
