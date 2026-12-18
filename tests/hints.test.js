@@ -129,3 +129,8 @@ test('hint: "function", "def" and "func" are not Mirza, the hint says to use fn 
   assert.ok(errorFor('def f() { }\n').includes('Mirza has no "def". To make a function, write: fn name(x) { ... } (line 1, column 1)'));
   assert.ok(errorFor('func f() { }\n', 'ur').includes('Mirza mein "func" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... } (line 1, column 1)'));
 });
+
+test('hint: "elif" is not Mirza, the hint says to use "else if" (line 2, column 1)', () => {
+  assert.ok(errorFor('let a = 1\nelif a == 1 { print(a) }\n').endsWith('Mirza has no "elif". Use "else if" instead (line 2, column 1)'));
+  assert.ok(errorFor('rakho a = 1\nelif a == 1 { likho(a) }\n', 'ur').endsWith('Mirza mein "elif" nahi hota. Uske bajaye "warna agar" likhein (line 2, column 1)'));
+});
