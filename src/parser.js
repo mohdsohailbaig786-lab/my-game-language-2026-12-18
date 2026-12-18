@@ -52,9 +52,15 @@ export function parse(tokens) {
     return body;
   }
 
+  // A single "=" after a condition is almost always a typo for "==".
+  function checkNotAssign() {
+    if (isOp('=')) fail({ en: 'To compare two values use "==". A single "=" only sets a value', ur: 'Do values barabar dekhne ke liye "==" likhein. Akela "=" sirf value rakhta hai' });
+  }
+
   function parseIf() {
     const t = next();
     const cond = parseExpr(0);
+    checkNotAssign();
     const then = parseBlock();
     let els = null;
     if (isKw('else')) {
@@ -182,6 +188,7 @@ export function parse(tokens) {
         case 'while': {
           next();
           const cond = parseExpr(0);
+          checkNotAssign();
           return node(t, { t: 'While', cond, body: parseBlock(), step: [] });
         }
         // break leaves the nearest loop. continue skips the rest of the loop body and goes on to the next round.

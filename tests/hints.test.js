@@ -28,3 +28,8 @@ test('hint: "===" is explained as "==", in both languages', () => {
   assert.match(errorFor('let a = 1\nif a === 1 { print(a) }\n'), /Mirza has no "===". Use "==" \(two equal signs\) to compare two values \(line 2, column 6\)/);
   assert.match(errorFor('rakho a = 1\nagar a === 1 { likho(a) }\n', 'ur'), /"==" \(do barabar ke nishan\) likhein \(line 2, column 8\)/);
 });
+
+test('hint: "if a = 1" and "while a = 1" say to use "==", in both languages', () => {
+  assert.match(errorFor('let a = 1\nif a = 1 { print(a) }\n'), /To compare two values use "==". A single "=" only sets a value \(line 2, column 6\)/);
+  assert.match(errorFor('rakho a = 1\njabtak a = 1 { likho(a) }\n', 'ur'), /"==" likhein\. Akela "=" sirf value rakhta hai \(line 2, column 10\)/);
+});
