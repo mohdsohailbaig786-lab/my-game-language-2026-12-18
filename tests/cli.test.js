@@ -25,3 +25,14 @@ test('run: a missing file gives a friendly message, not a stack trace', () => {
   assert.ok(res.out.includes('Galti: file nahi mili: no-such-game.mg'), res.out);
   assert.ok(!res.out.includes('    at '), 'no stack trace');
 });
+
+test('run: --frames must be a whole number, 0 or more', () => {
+  const bad = run('run.js', ['examples/coins.mg', '--frames', 'abc']);
+  assert.equal(bad.status, 2);
+  assert.ok(bad.out.includes('Galti: --frames ke baad 0 ya us se bada poora number likhein'), bad.out);
+  assert.equal(run('run.js', ['examples/coins.mg', '--frames', '2.5']).status, 2);
+  assert.equal(run('run.js', ['examples/coins.mg', '--frames']).status, 2);
+  const zero = run('run.js', ['examples/coins.mg', '--frames', '0']);
+  assert.equal(zero.status, 0, zero.out);
+  assert.ok(zero.out.includes('Ho gaya: 0 frames.'), zero.out);
+});
