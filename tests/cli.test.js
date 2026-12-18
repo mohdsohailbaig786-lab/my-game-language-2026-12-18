@@ -71,3 +71,12 @@ test('check: a file that is not .mg or .mgur gets a warning, and a .mg file does
   assert.ok(good.out.includes('Theek hai. 0 nishan.'), good.out);
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('check: --help explains the usage and exits 0; no file at all exits 2 with the same usage', () => {
+  const help = run('check.js', ['--help']);
+  assert.equal(help.status, 0);
+  assert.ok(help.out.includes('Kaise use karein: node bin/check.js game.mg (ya game.mgur)'), help.out);
+  const none = run('check.js', []);
+  assert.equal(none.status, 2);
+  assert.ok(none.out.includes('Kaise use karein: node bin/check.js game.mg (ya game.mgur)'), none.out);
+});

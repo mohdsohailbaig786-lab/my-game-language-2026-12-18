@@ -5,9 +5,14 @@ import { readFileSync } from 'node:fs';
 import { basename, extname, resolve as resolvePath } from 'node:path';
 import { check, dialectFor } from '../src/mirza.js';
 
+const USAGE = 'Kaise use karein: node bin/check.js game.mg (ya game.mgur)';
 const file = process.argv[2];
+if (file === '--help' || file === '-h') {
+  console.log(USAGE);
+  process.exit(0);
+}
 if (!file) {
-  console.error('Kaise use karein: node bin/check.js game.mg');
+  console.error(USAGE);
   process.exit(2);
 }
 const path = resolvePath(file);
