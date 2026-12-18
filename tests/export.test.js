@@ -57,3 +57,18 @@ test('export: a missing runtime file is reported by name', () => {
     /missing runtime file sprites\.js/,
   );
 });
+
+// The committed pages in exports/ must match what the builder makes from the current source.
+const COMMITTED = [
+  ['coins.mg', 'en', 'Coin Hop', 'coin-hop.html'],
+  ['shooter.mg', 'en', 'Space Shooter', 'space-shooter.html'],
+  ['maze.mg', 'en', 'Maze Runner', 'maze-runner.html'],
+];
+for (const [example, dialect, title, out] of COMMITTED) {
+  test(`export: exports/${out} matches the current build of examples/${example}`, () => {
+    const src = readFileSync(join(ROOT, 'examples', example), 'utf8');
+    const built = buildSingleFile({ src, dialect, title, moduleFiles: moduleFiles() });
+    const committed = readFileSync(join(ROOT, 'exports', out), 'utf8');
+    assert.equal(committed, built, 'rebuild with: node bin/export.js examples/' + example + ' exports/' + out + ' --title "' + title + '"');
+  });
+}
