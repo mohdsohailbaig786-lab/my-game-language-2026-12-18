@@ -23,3 +23,8 @@ test('hint: "||" and "|" tell the reader to write "or"', () => {
   assert.match(errorFor('let a = 1\nif a > 0 || a < 3 { print(a) }\n'), /Use the word "or" instead of "\|" or "\|\|" \(line 2, column 10\)/);
   assert.match(errorFor('let a = 1 | 2\n', 'ur'), /"ya" likhein \(line 1, column 11\)/);
 });
+
+test('hint: "===" is explained as "==", in both languages', () => {
+  assert.match(errorFor('let a = 1\nif a === 1 { print(a) }\n'), /Mirza has no "===". Use "==" \(two equal signs\) to compare two values \(line 2, column 6\)/);
+  assert.match(errorFor('rakho a = 1\nagar a === 1 { likho(a) }\n', 'ur'), /"==" \(do barabar ke nishan\) likhein \(line 2, column 8\)/);
+});
