@@ -47,6 +47,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `popLast(list)`: aakhri value nikal kar wapas deti hai, list ek chhoti ho jati hai. Khali list par error.
 - `removeAt(list, i)`: position `i` ki value nikal kar wapas deti hai, aur list se hata deti hai. Position list se bahar ho to wahi message aata hai jo `at` ka hai.
 - `contains(list, v)`: yes ya no. Numbers, texts aur records ke liye chalta hai.
+- `indexOf(list, v)`: `v` pehli baar jis position par hai (pehli position 0). Nahi mili to `-1`. Numbers, texts aur records ke liye chalta hai.
 - `sort(list)`: list khud badalti hai. Numbers chhote se bade tarteeb mein, texts alphabet mein. Numbers aur texts ka mix ho to error.
 - `shuffle(list)`: list khud random tarteeb mein karti hai. Ek hi seed par ek hi tarteeb banti hai, to replay same rehta hai.
 - `join(list, sep)`: numbers ya texts ki list ko `sep` ke saath ek text banati hai. Records wali list par error.

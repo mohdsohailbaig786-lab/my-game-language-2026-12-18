@@ -150,6 +150,7 @@ const DEFS = [
     return l.splice(i, 1)[0];
   }],
   ['contains', 'la', (g, l, v) => l.includes(v)],
+  ['indexOf', 'la', (g, l, v) => l.indexOf(v)],
   ['sort', 'l', (g, l) => {
     const numbers = l.every((v) => typeof v === 'number');
     const texts = l.every((v) => typeof v === 'string');
