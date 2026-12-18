@@ -81,3 +81,8 @@ test('text escapes \\n, \\t, \\" and \\\\ still give the right text', () => {
   const [tok] = lex('"a\\"b\\\\c\\n\\t"\n').filter((t) => t.type === 'str');
   assert.equal(tok.value, 'a"b\\c\n\t');
 });
+
+test('hint: "#" comments are refused, and the hint says to use //', () => {
+  assert.match(errorFor('let a = 1\n# a comment\n'), /Mirza comments start with \/\/ \(two slashes\), not # \(line 2, column 1\)/);
+  assert.match(errorFor('rakho a = 1\n# comment\n', 'ur'), /Mirza mein comment \/\/ se shuru hota hai, # se nahi \(line 2, column 1\)/);
+});
