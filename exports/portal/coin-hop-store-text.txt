@@ -1,0 +1,15 @@
+Coin Hop
+
+Short description (English)
+Hop between platforms, collect all 6 coins, and avoid the bug. You have 3 lives.
+
+Short description (Hinglish)
+Platforms par koodkar sabhi 6 coins jama karein, aur bug se bachein. Aapke paas 3 lives hain.
+
+Controls (English)
+Arrow keys move. Space or Up jumps. On a phone, use the buttons under the game. Enter starts.
+
+Controls (Hinglish)
+Arrow keys se chalein. Space ya Up se koodein. Phone par game ke neeche ke buttons use karein. Enter se shuru karein.
+
+Draft only. Nothing is uploaded. Check the site's current rules before you submit.

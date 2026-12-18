@@ -17,6 +17,12 @@ import './touch-controls.test.js';
 import './maze.test.js';
 import './js-backend.test.js';
 import './export.test.js';
+import './portal.test.js';
+import './portal-helpers.test.js';
+import './portal-page.test.js';
+import './zip.test.js';
+import './portalcheck.test.js';
+import './storetext.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);

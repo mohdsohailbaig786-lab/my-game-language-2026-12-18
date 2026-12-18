@@ -1,0 +1,15 @@
+Space Shooter
+
+Short description (English)
+Shoot the ships before they reach the bottom. Each ship you destroy is 10 points. You have 3 lives.
+
+Short description (Hinglish)
+Ships neeche pahunchne se pehle goli maar kar gira dein. Har ship par 10 points. Aapke paas 3 lives hain.
+
+Controls (English)
+Arrow keys or drag to move. Hold Space, or keep your finger down, to fire. Enter starts.
+
+Controls (Hinglish)
+Arrow keys ya drag se chalayein. Space dabayein, ya ungli rakh kar fire karein. Enter se shuru karein.
+
+Draft only. Nothing is uploaded. Check the site's current rules before you submit.

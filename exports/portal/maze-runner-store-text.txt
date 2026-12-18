@@ -1,0 +1,15 @@
+Maze Runner
+
+Short description (English)
+Collect every gem in three mazes, then reach the green exit. Ghosts take one life each.
+
+Short description (Hinglish)
+Teen mazes mein sabhi gems jama karein, phir hari exit tak pahunchein. Ghost se ek life jati hai.
+
+Controls (English)
+Arrow keys move one step at a time. On a phone, use the touch buttons under the game. Enter or touch starts.
+
+Controls (Hinglish)
+Arrow keys se ek step chalein. Phone par game ke neeche ke touch buttons use karein. Enter ya touch se shuru karein.
+
+Draft only. Nothing is uploaded. Check the site's current rules before you submit.
