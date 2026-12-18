@@ -144,3 +144,8 @@ test('hint: "**" is not Mirza, the hint says to use pow(a, b) (English and Roman
   assert.ok(errorFor('let a = 2 ** 3\n').endsWith('Mirza has no "**" power sign. To raise a number to a power, use pow(a, b) (line 1, column 11)'));
   assert.ok(errorFor('rakho a = 2 ** 3\n', 'ur').endsWith('Mirza mein "**" nahi hota. Power ke liye pow(a, b) likhein (line 1, column 13)'));
 });
+
+test('hint: "=>" is not Mirza, the hint says to write a fn (English and Roman Urdu)', () => {
+  assert.ok(errorFor('let f = (x) => x\n').endsWith('Mirza has no "=>" arrow. To make a function, write: fn name(x) { ... } (line 1, column 13)'));
+  assert.ok(errorFor('rakho f = (x) => x\n', 'ur').endsWith('Mirza mein "=>" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... } (line 1, column 15)'));
+});

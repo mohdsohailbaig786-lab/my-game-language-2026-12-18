@@ -110,6 +110,9 @@ export function lex(src, dialect = 'en') {
       const op = src[i];
       throw new MgError({ en: `Mirza has no "${op}${op}". To change a value by one, write it out: name = name ${op} 1`, ur: `Mirza mein "${op}${op}" nahi hota. Value ek se badalne ke liye likhein: naam = naam ${op} 1` }, { line, col });
     }
+    if (src.startsWith('=>', i)) {
+      throw new MgError({ en: 'Mirza has no "=>" arrow. To make a function, write: fn name(x) { ... }', ur: 'Mirza mein "=>" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... }' }, { line, col });
+    }
     if (src.startsWith('<>', i)) {
       throw new MgError({ en: 'Mirza has no "<>". To say not equal, use "!="', ur: '"<>" Mirza mein nahi hota. Barabar na ho to "!=" likhein' }, { line, col });
     }
