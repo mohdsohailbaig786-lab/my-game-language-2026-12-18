@@ -193,6 +193,12 @@ const DEFS = [
   }],
   ['upper', 's', (g, s) => s.toUpperCase()],
   ['lower', 's', (g, s) => s.toLowerCase()],
+  ['sum', 'l', (g, l) => {
+    if (!l.every((v) => typeof v === 'number')) {
+      throw new MgError({ en: '"sum" needs a list of numbers', ur: '"sum" ko numbers ki list chahiye' });
+    }
+    return l.reduce((a, b) => a + b, 0);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

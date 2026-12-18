@@ -59,3 +59,11 @@ test('upper turns a text into capitals', () => {
 test('lower turns a text into small letters', () => {
   assert.deepEqual(printedBoth('print(lower("MiRzA"))\n'), ['mirza']);
 });
+
+// Source text that makes a list called name with the given values (the language has no list literal).
+const L = (name, vals, kw = 'let') => [`${kw} ${name} = newList()`, ...vals.map((v) => `push(${name}, ${v})`)].join('\n');
+
+test('sum adds up a list of numbers, and refuses a list with a text in it', () => {
+  assert.deepEqual(printedBoth(`${L('xs', ['2', '5'])}\nprint(sum(xs))\nprint(sum(newList()))\n`), ['7', '0']);
+  assert.ok(errorOf(`${L('ws', ['"a"'])}\nprint(sum(ws))\n`).includes('"sum" needs a list of numbers'));
+});
