@@ -7,6 +7,7 @@ import './game.test.js';
 import './loops.test.js';
 import './dodge.test.js';
 import './catch.test.js';
+import './loop-slow-phone.test.js';
 import './text-fit.test.js';
 import './errors.test.js';
 import './snake.test.js';

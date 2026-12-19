@@ -589,9 +589,17 @@ export function startLoop(game, { onError = () => {}, isPaused = () => false, on
     acc += Math.min(250, now - last);
     last = now;
     try {
-      while (acc >= STEP_MS) {
-        game.tick();
-        acc -= STEP_MS;
+      // When the phone is slow, several steps are owed in one frame. Only the last one is drawn:
+      // the earlier ones are never seen, and drawing them is what makes a slow phone slower still.
+      const realCtx = game.ctx;
+      try {
+        while (acc >= STEP_MS) {
+          acc -= STEP_MS;
+          game.ctx = acc >= STEP_MS ? null : realCtx;
+          game.tick();
+        }
+      } finally {
+        game.ctx = realCtx;
       }
     } catch (err) {
       running = false;
