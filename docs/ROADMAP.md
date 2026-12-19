@@ -83,6 +83,36 @@
 
 - Tests ab 586 hain (`npm test`)
 
+## Pass 13: tez aur sahi
+
+Ye numbers is machine par Node (v22) mein `node bin/bench.js` se naape gaye. Draw calls ek nakli host par jaate hain, yani sirf logic. Phone ya browser par ye nahi naapa gaya. Har run mein thoda upar neeche hota hai, isliye numbers kam se kam ke taur par likhe hain. Frames per second, pehle se baad:
+
+| Example | VM pehle | VM baad | JS pehle | JS baad |
+|---|---|---|---|---|
+| brick-breaker | 9189 | 17000 | 16165 | 34000 |
+| coins | 25647 | 43000 | 34064 | 72000 |
+| shooter | 24640 | 44000 | 33465 | 58000 |
+| sky-hop | 38010 | 63000 | 45343 | 75000 |
+| maze | 59231 | 103000 | 80047 | 129000 |
+| tile-pick | 107255 | 127000 | 169088 | 272000 |
+
+- Is machine par numbers har run mein bahut upar neeche hote hain (tile game VM 54000 se 76000, JS 114000 se 171000), isliye neeche ranges likhi hain
+- Tile game bina key ke, frames per second: VM 51568 se 54000 aur 76000 ke beech, JS 115595 se 114000 aur 171000 ke beech. Yani JS mein farq is run mein saaf nahi tha, VM mein thoda behtar
+- Chhote workloads (pehle, ab), VM: list loop 10402 se 12000 aur 18000 ke beech. Record fields 31000 se 44000. Function calls 8544 se 9000 aur 12000 ke beech. Text 53502 se 69000. Particles 127605 se 215000 aur 237000 ke beech. Sprite draw 194220 se 124000 aur 221000 ke beech (shor, pakka farq nahi kah sakte)
+- Chhote workloads (pehle, ab), JS: list loop 20540 se 55000 aur 59000 ke beech. Record fields 68000 se 97000. Function calls 68361 se 108000 aur 159000 ke beech. Text 110143 se 176000. Particles 127623 se 210000 aur 287000 ke beech. Sprite draw 281838 se 245000 aur 323000 ke beech (shor)
+- Sach baat: sab se pakka sudhaar example games mein aur JS ke function calls, list aur record mein hai. VM par function calls aur sprite draw mein farq chhota ya naape mein shor hai
+- Kya badla: VM ke frames lists mein rakhe jaate hain, number ka hisaab seedha hota hai, records ek hi shape se banate hain. JS backend mein number ke operators seedhe likhe jaate hain, har record shape ka constructor hai, aur game ke functions ek baar check hokar tez closures ban jaate hain. Tick aur particles naye lists nahi banate
+
+Accuracy ke liye `tests/fuzz.test.js` aaya. Isme ek seeded generator random programs banata hai (dono dialects mein) aur VM aur JS backend ko ek doosre se milata hai: prints, globals aur error (text, line, col). Yani 150 random programs, 60 random programs jo bahut der chalte hain, aur hath se likhe edge cases (int aur float math, divide, negative modulo, text compare, list aur record alias, break aur continue, recursion, short circuit, sort, clamp) aur 16 galtiyan jinke error line, col aur friendly text English aur Urdu dono mein check hote hain.
+
+- Bug mila aur theek hua: "step bahut lamba chal gaya" error ki jagah VM aur JS mein alag thi (JS col 1 batata tha). Ab dono andar wale loop ki line aur col batate hain, ya loop ke bahar statement ki
+- Bug mila aur theek hua: JS backend ka step ginna VM se alag tha (if else, `and` aur `or` ka short circuit, function ka bina return ke khatam hona, break aur continue). Isse ek ginti ke andar kam ya zyada iterations chalte the. Ab har cheez barabar ginti hai
+- Jo barabar nahi ho sakta: JS ek statement ka poora kharch pehle kaat leta hai, VM har step par. Agar budget statement ke beech khatam ho to ek print ka farq ho sakta hai. Isliye "bahut lamba" wale random tests mein error aur line milti hain aur prints mein ek line ka farq maaf hai. Aise random programs mein functions nahi rakhe gaye, kyunki function ke andar budget khatam hone par ginti kuch step alag aa sakti hai. Function wale ye cases abhi hath se kam check hue hain
+- Exports (Brick Breaker, Coin Hop, Maze Runner, Space Shooter, Sky Hop, Tile Pick) aur portal zips dobara bane
+- Phone par asli frame rate abhi bhi aap ke test se hi pata chalega
+
+- Tests ab 854 hain (`npm test`)
+
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka
