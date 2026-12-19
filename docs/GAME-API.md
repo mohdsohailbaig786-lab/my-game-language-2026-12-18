@@ -72,6 +72,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `trim(s)`: text ke aage aur peeche ke khali space hata deta hai. `trim("  hi  ")` ka matlab "hi".
 - `startsWith(s, p)`: text `s` `p` se shuru hota hai to yes, warna no. `if` mein seedha use hota hai.
 - `endsWith(s, p)`: text `s` `p` par khatam hota hai to yes, warna no. `if` mein seedha use hota hai.
+- `repeatText(s, n)`: text `s` ko `n` baar jod kar ek text. `n` 0 se 1000 ke beech poora number hona chahiye, warna error.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

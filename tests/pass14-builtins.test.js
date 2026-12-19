@@ -89,3 +89,12 @@ test('built-in endsWith tells whether a text ends with another text', () => {
   assert.deepEqual(printedBoth('print(endsWith("mirza", "za"))\n'), ['true']);
   assert.deepEqual(printedBoth('print(endsWith("mirza", "mir"))\n'), ['false']);
 });
+
+test('built-in repeatText repeats a text', () => {
+  assert.deepEqual(printedBoth('print(repeatText("ab", 3))\n'), ['ababab']);
+  assert.deepEqual(printedBoth('print(textLength(repeatText("ab", 0)))\n'), ['0']);
+});
+
+test('repeatText refuses a count that is not a whole number from 0', () => {
+  assert.match(errorOf('print(repeatText("a", -1))\n'), /"repeatText" needs a whole number from 0 to 1000, but got -1/);
+});

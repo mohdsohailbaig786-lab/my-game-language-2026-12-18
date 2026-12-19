@@ -235,6 +235,12 @@ const DEFS = [
   ['trim', 's', (g, s) => s.trim()],
   ['startsWith', 'ss', (g, s, p) => s.startsWith(p)],
   ['endsWith', 'ss', (g, s, p) => s.endsWith(p)],
+  ['repeatText', 'sn', (g, s, n) => {
+    if (!Number.isInteger(n) || n < 0 || n > 1000) {
+      throw new MgError({ en: `"repeatText" needs a whole number from 0 to 1000, but got ${n}`, ur: `"repeatText" ko 0 se 1000 tak poora number chahiye, lekin ${n} mila` });
+    }
+    return s.repeat(n);
+  }],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });
