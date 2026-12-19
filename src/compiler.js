@@ -16,12 +16,26 @@ function emitter() {
   const code = [];
   const lines = [];
   const cols = [];
+  // The position of the statement that owns each instruction (used when a step runs too long).
+  const slines = [];
+  const scols = [];
   let line = 0;
   let col = 0;
+  let sline = 0;
+  let scol = 0;
   return {
     code,
     lines,
     cols,
+    slines,
+    scols,
+    // Sets the position of the statement being written.
+    setStmt(n, c) {
+      if (n) {
+        sline = n;
+        scol = c || 0;
+      }
+    },
     // Sets the source position (line and column) for the instructions emitted next.
     setPos(n, c) {
       if (n) {
@@ -33,6 +47,8 @@ function emitter() {
       code.push(op, a, b);
       lines.push(line);
       cols.push(col);
+      slines.push(sline);
+      scols.push(scol);
       return code.length - 3;
     },
     here() {
@@ -142,12 +158,20 @@ export function compile(prog, res) {
   // The loops being written, innermost last. break and continue jump to the places recorded here.
   const loops = [];
 
+  // A step that runs too long is reported at the innermost loop around the statement, or at the
+  // statement itself when it is not in a loop.
+  function stmtPos(E, s) {
+    const at = loops.length ? loops[loops.length - 1].at : s;
+    E.setStmt(at.line, at.col);
+  }
+
   function genStmts(list, E) {
     for (const s of list) genStmt(s, E);
   }
 
   function genStmt(s, E) {
     E.setPos(s.line, s.col);
+    stmtPos(E, s);
     switch (s.t) {
       case 'Let':
         genExpr(s.init, E);
@@ -161,6 +185,7 @@ export function compile(prog, res) {
         genExpr(s.cond, E);
         const jf = E.emit(OP.JF, 0);
         genStmts(s.then, E);
+        stmtPos(E, s);
         if (s.else) {
           const jmp = E.emit(OP.JMP, 0);
           E.patch(jf, E.here());
@@ -173,15 +198,18 @@ export function compile(prog, res) {
       }
       case 'While': {
         const top = E.here();
+        const loop = { breaks: [], continues: [], at: s };
+        loops.push(loop);
+        stmtPos(E, s);
         genExpr(s.cond, E);
         const jf = E.emit(OP.JF, 0);
-        const loop = { breaks: [], continues: [] };
-        loops.push(loop);
         genStmts(s.body, E);
         // "continue" lands here, just before the step, so the step still runs.
         const cont = E.here();
         for (const at of loop.continues) E.patch(at, cont);
+        stmtPos(E, s);
         genStmts(s.step, E);
+        stmtPos(E, s);
         E.emit(OP.JMP, top);
         loops.pop();
         E.patch(jf, E.here());
@@ -225,7 +253,7 @@ export function compile(prog, res) {
     genStmts(body, E);
     E.emit(OP.CONST, konst(undefined));
     E.emit(OP.RET);
-    return { code: E.code, lines: E.lines, cols: E.cols, nslots };
+    return { code: E.code, lines: E.lines, cols: E.cols, slines: E.slines, scols: E.scols, nslots };
   }
 
   const main = chunk(

@@ -32,7 +32,8 @@ function costOf(e) {
   switch (e.t) {
     case 'Unary': return 1 + costOf(e.expr);
     case 'Bin': return 1 + costOf(e.left) + costOf(e.right);
-    case 'Logic': return 2 + costOf(e.left) + costOf(e.right);
+    // Only the left side and the jump are certain. The right side is charged when it runs.
+    case 'Logic': return 1 + costOf(e.left);
     case 'Call': return 1 + e.args.reduce((n, a) => n + costOf(a), 0);
     case 'Field': return 1 + costOf(e.obj);
     case 'Record': return 1 + e.fields.reduce((n, f) => n + costOf(f.value), 0);
@@ -182,6 +183,8 @@ function generate(prog, res, dialect) {
   };
   // Loops being written (innermost last) and a counter that makes each loop's labels unique.
   const loops = [];
+  let curBp = 0; // where a step that runs too long is reported for the statement being written
+  const loopPos = []; // the position of each loop being written, innermost last
   let loopIds = 0;
 
   function expr(e) {
@@ -230,9 +233,10 @@ function generate(prog, res, dialect) {
         const p1 = here();
         const r = expr(e.right);
         const p2 = here();
+        const t = `tk(${costOf(e.right) + 1}, ${curBp})`;
         return e.op === 'and'
-          ? `(ck(${l}, ${p1}) ? ck(${r}, ${p2}) : false)`
-          : `(ck(${l}, ${p1}) ? true : ck(${r}, ${p2}))`;
+          ? `(ck(${l}, ${p1}) ? (${t}, ck(${r}, ${p2})) : false)`
+          : `(ck(${l}, ${p1}) ? true : (${t}, ck(${r}, ${p2})))`;
       }
       case 'Call': {
         const args = e.args.map((a) => expr(a));
@@ -249,8 +253,11 @@ function generate(prog, res, dialect) {
 
   function stmt(s) {
     setPos(s.line, s.col);
-    // The step counter reports the position of the statement that started the loop or branch.
-    const p0 = here();
+    // The step counter reports the loop that runs too long (the innermost one around this
+    // statement), or this statement when it is not inside a loop. The VM reports the same place.
+    const own = here();
+    let p0 = loopPos.length ? loopPos[loopPos.length - 1] : own;
+    curBp = p0;
     const T = (n) => `tk(${n}, ${p0});\n`;
     switch (s.t) {
       case 'Let':
@@ -261,23 +268,34 @@ function generate(prog, res, dialect) {
       case 'If': {
         const c = expr(s.cond);
         const p = here();
-        const th = stmts(s.then);
+        // Taking the "then" side of an if/else ends with one jump over the else side.
+        const th = s.else ? `${stmts(s.then)}\ntk(1, ${p0});` : stmts(s.then);
         const body = s.else
           ? `if (ck(${c}, ${p})) {\n${th}\n} else {\n${stmts(s.else)}\n}`
           : `if (ck(${c}, ${p})) {\n${th}\n}`;
         return `${T(costOf(s.cond) + 1)}${body}`;
       }
       case 'While': {
+        p0 = own;
+        curBp = own;
         const c = expr(s.cond);
         const p = here();
         // Two labels per loop: L for break (leaves the loop), C for continue (leaves the body only,
         // so the step still runs).
         const id = ++loopIds;
         loops.push(id);
-        const inner = `${T(costOf(s.cond) + 2)}${stmts(s.body)}`;
+        loopPos.push(own);
+        p0 = own;
+        curBp = own;
+        const first = T(costOf(s.cond) + 1);
+        const inner = stmts(s.body);
         const after = stmts(s.step);
+        // Each check costs the condition and one jump. Going round again costs one more jump,
+        // which break skips and a check that says no never takes.
+        const again = T(costOf(s.cond) + 2);
+        loopPos.pop();
         loops.pop();
-        return `L${id}: while (ck(${c}, ${p})) {\nC${id}: {\n${inner}\n}\n${after}\n}`;
+        return `${first}L${id}: while (ck(${c}, ${p})) {\nC${id}: {\n${inner}\n}\n${after}\n${again}}`;
       }
       case 'Break':
         return `${T(1)}break L${loops[loops.length - 1]};`;
@@ -317,7 +335,7 @@ function generate(prog, res, dialect) {
     const code = stmts(list);
     const decl = [];
     for (let i = firstLocal; i < nslots; i++) decl.push(`l${i}`);
-    return `${decl.length ? `let ${decl.join(', ')};\n` : ''}${code}\nreturn undefined;`;
+    return `${decl.length ? `let ${decl.join(', ')};\n` : ''}${code}\ntk(2, ${here()});\nreturn undefined;`;
   }
 
   const mainCode = body(prog.body.filter((s) => s.t !== 'Fn'), res.topNslots, 0);

@@ -21,6 +21,15 @@ function makeLocals(n, args) {
   return arr;
 }
 
+// The error for a step that runs too long. It points at the statement that was running (the same
+// place the JavaScript backend reports), not at one instruction in the middle of it.
+function stepsError(chunk, ip) {
+  const err = new MgError(STEPS_MSG);
+  err.line = chunk.slines[ip / 3] || chunk.lines[ip / 3] || 0;
+  err.col = chunk.scols[ip / 3] || chunk.cols[ip / 3] || 0;
+  return err;
+}
+
 export class VM {
   constructor(program, host, { budget = 200000 } = {}) {
     this.p = program;
@@ -59,7 +68,7 @@ export class VM {
     let at = 0;
     try {
       for (;;) {
-        if (--steps < 0) throw new MgError(STEPS_MSG);
+        if (--steps < 0) throw stepsError(cur, ip);
         at = ip;
         const op = code[at];
         const a = code[at + 1];

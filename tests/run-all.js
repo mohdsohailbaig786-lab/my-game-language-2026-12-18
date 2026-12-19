@@ -22,6 +22,7 @@ import './touch-controls.test.js';
 import './pointer-input.test.js';
 import './maze.test.js';
 import './js-backend.test.js';
+import './fuzz.test.js';
 import './export.test.js';
 import './portal.test.js';
 import './portal-helpers.test.js';
