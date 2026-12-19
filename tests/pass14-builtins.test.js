@@ -119,3 +119,7 @@ test('built-in pi is the circle constant', () => {
 test('built-in radians converts degrees to radians', () => {
   assert.deepEqual(printedBoth('print(floor(radians(180) * 100))\n'), ['314']);
 });
+
+test('built-in degrees converts radians to degrees', () => {
+  assert.deepEqual(printedBoth('print(round(degrees(pi())))\n'), ['180']);
+});

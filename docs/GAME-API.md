@@ -77,6 +77,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `toText(v)`: kisi bhi value ko text bana deta hai, jaise `toText(4) + "px"` ka matlab "4px".
 - `pi()`: pi ki value (3.14159...). `atan2` aur angles ke saath kaam aata hai.
 - `radians(d)`: degree ko radian mein badalta hai. `radians(180)` ka matlab pi ke barabar.
+- `degrees(r)`: radian ko degree mein badalta hai. `degrees(pi())` ka matlab 180.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

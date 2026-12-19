@@ -875,6 +875,7 @@ const DEFS = [
   ['toText', 'a', (g, v) => (typeof v === 'string' ? v : fmt(v))],
   ['pi', '', () => Math.PI],
   ['radians', 'n', (g, d) => (d * Math.PI) / 180],
+  ['degrees', 'n', (g, r) => (r * 180) / Math.PI],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });
