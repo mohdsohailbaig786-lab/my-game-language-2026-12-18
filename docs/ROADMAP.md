@@ -67,6 +67,22 @@
 - Ye sab sirf Node mein test hua hai. Asli Telegram, Telegram ke andar Mini App, phone ya asli browser par iframe mein game ka touch, awaaz ya size abhi nahi dekha gaya. Bot ne kisi asli chat mein jawab nahi diya, aur koi bot ya token nahi banaya gaya
 - Tests ab 538 hain (`npm test`)
 
+## Pass 12: game polish
+- Shooter (phone par): touch ki position ab canvas ke border ko chhod kar lee jati hai. Ungli ya pointer uthne par, ya page se bahar jaane par, woh atak nahi jata. Drag ke dauran page scroll, zoom ya select nahi hota. Ek ungli se pad aur dusri se drag ab alag chalte hain. Ungli rakhne par goli khud chalti hai
+- Shooter ka khel aasan kiya: ships dheere aate hain aur dheere girte hain, spawn ka gap pehle 50 frame hai, aur takrane ke edges thode maaf hain. Teen zindagiyan barkarar hain. Title aur game over par Space bhi chalta hai
+- Shooter start screen par "Touch aur drag se chalayein" aur "Ungli rakhein, auto goli" ka hint hai, aur Urdu game over par bhi best score save hota hai
+- Page se bahar jaane par koi key ya ungli atki nahi rehti. Focus pause par picture ko chhoo kar khel wapas chalu hota hai (player ka khud rokna nahi badalta)
+- Snake: title screen ("Tap to start"), game over par sound aur score, aur ek tap ya Enter se dobara khel. Arrow key se bhi shuru hota hai
+- Catch: title screen, HUD par Best, dots ki raftaar 5 par ruk jati hai, game over par sound, aur game over ki line chhoti ki gayi
+- Dodge: game over par sound, ulka ki raftaar 6 par ruk jati hai, aur game over ki line mein touch bhi likha hai
+- Maze ka HUD aur Tile Pick ki game over line chhoti ki gayi, taaki 320 px mein fit hon
+- Har example ki har fixed text line ab 320 px ke picture mein fit hoti hai, dono dialects mein. Ek test (`tests/text-fit.test.js`) ye check karta hai
+- Exports dobara bane: Coin Hop, Space Shooter, Maze Runner, Tile Pick, Sky Hop, Brick Breaker. Portal zips aur Space Shooter ka store text bhi nayi controls line ke saath bane
+- Snake, Catch aur Dodge ka koi export nahi hai, isliye woh Telegram hub mein nahi hain. Woh sirf example files hain aur unke tests Node mein chalte hain
+- Ye sab sirf Node mein test hua hai. Headless browser is environment mein nahi chal saka, aur Telegram ya phone par kuch nahi dekha gaya. Touch, iframe, awaaz, game over ki sound, aur text ka asli screen par size abhi test nahi hua
+
+- Tests ab 586 hain (`npm test`)
+
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka
