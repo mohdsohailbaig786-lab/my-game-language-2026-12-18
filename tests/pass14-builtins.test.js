@@ -59,3 +59,8 @@ test('built-in smallest finds the smallest number', () => {
 test('smallest of an empty list stops with a friendly message', () => {
   assert.match(errorOf('let l = newList()\nprint(smallest(l))\n'), /"smallest" needs a list of numbers with at least one value/);
 });
+
+test('built-in countOf counts how many times a value appears', () => {
+  assert.deepEqual(printedBoth(listOf(1, 2, 1, 3, 1) + 'print(countOf(l, 1))\n'), ['3']);
+  assert.deepEqual(printedBoth(listOf(1, 2) + 'print(countOf(l, 9))\n'), ['0']);
+});

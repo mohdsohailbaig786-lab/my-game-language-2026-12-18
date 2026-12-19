@@ -225,6 +225,7 @@ const DEFS = [
     }
     return l.reduce((a, b) => (b < a ? b : a));
   }],
+  ['countOf', 'la', (g, l, v) => l.filter((x) => x === v).length],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });

@@ -67,6 +67,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `average(list)`: numbers ki list ka average (ausat). Khali list ya numbers ke alawa value wali list par error.
 - `largest(list)`: numbers ki list mein sab se bada number. Khali list ya numbers ke alawa value wali list par error.
 - `smallest(list)`: numbers ki list mein sab se chhota number. Khali list ya numbers ke alawa value wali list par error.
+- `countOf(list, v)`: list mein `v` kitni baar aaya hai, us ki ginti. Numbers aur texts ke liye sahi chalta hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
