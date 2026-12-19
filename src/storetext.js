@@ -24,8 +24,8 @@ export const GAMES = [
       hi: 'Ships neeche pahunchne se pehle goli maar kar gira dein. Har ship par 10 points. Aapke paas 3 lives hain.',
     },
     controls: {
-      en: 'Arrow keys or drag to move. Hold Space, or keep your finger down, to fire. Enter starts.',
-      hi: 'Arrow keys ya drag se chalayein. Space dabayein, ya ungli rakh kar fire karein. Enter se shuru karein.',
+      en: 'Touch and drag to move. Hold a finger down to auto-fire. Arrow keys and Space work too.',
+      hi: 'Ungli se drag karke chalayein. Ungli rakhne par goli khud chalti hai. Arrow keys aur Space bhi chalte hain.',
     },
   },
   {

@@ -22,10 +22,10 @@ const escapeForScript = (text) => text.replace(/<\/(script)/gi, '<\\/$1').replac
 const literal = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 const HEAD_CSS = `
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e5e7eb; font-family: system-ui, sans-serif; touch-action: manipulation; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b1220; color: #e5e7eb; font-family: system-ui, sans-serif; touch-action: manipulation; }
   body { padding: 8px; box-sizing: border-box; }
   h1 { font-size: 18px; margin: 2px 0 8px; }
-  canvas#screen { display: block; margin: 0 auto; width: min(96vw, 49vh); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; }
+  canvas#screen { display: block; margin: 0 auto; width: min(96vw, 49vh); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6vw; margin-top: 1.6vh; }
   #pad button { font-size: clamp(14px, 3.6vw, 26px); color: #f9fafb; background: #1f2937; border: 2px solid #6b7280; border-radius: 14px; margin: 0; padding: 0; width: min(18vw, 120px); height: min(14vw, 80px); order: 4; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   #pad button:active { background: #374151; border-color: #fde047; }
@@ -45,7 +45,7 @@ const GLUE = `
   const { O, getField, setField } = M_ops_js;
   const { MgError } = M_errors_js;
   const { Game, startLoop } = M_game_js;
-  const { mountControls, readFlag, writeFlag, PREF_MUTED } = M_controls_js;
+  const { mountControls, readFlag, writeFlag, PREF_MUTED, canvasPoint, PointerTracker } = M_controls_js;
   const { loadJs } = M_jsload_js;
   const { safeStorage, createHooks, createAudioGate, watchFocus, errorScreenText, GAME_KEYS, PAGE_KEYS } = M_portal_js;
 
@@ -141,22 +141,54 @@ const GLUE = `
   document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const pointer = (e, down) => {
-    if (!game) return;
+  // One finger (or the mouse) drives the aim and the fire. A second finger on the picture is ignored.
+  const tracker = new PointerTracker();
+  // Where the event is on the picture, in picture pixels (the canvas border is left out).
+  const pointAt = (e) => {
     const r = canvas.getBoundingClientRect();
-    const x = ((e.clientX - r.left) * canvas.width) / r.width;
-    const y = ((e.clientY - r.top) * canvas.height) / r.height;
-    game.setPointer(x, y, down);
+    return canvasPoint(e.clientX, e.clientY, {
+      left: r.left, top: r.top, width: r.width, height: r.height,
+      borderLeft: canvas.clientLeft, borderTop: canvas.clientTop,
+      clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight,
+    }, { width: canvas.width, height: canvas.height });
   };
-  canvas.addEventListener('pointerdown', (e) => pointer(e, true));
-  canvas.addEventListener('pointermove', (e) => pointer(e, e.buttons === 1));
-  canvas.addEventListener('pointerup', (e) => pointer(e, false));
-  canvas.addEventListener('pointercancel', (e) => pointer(e, false));
+  // While paused, the game gets no press from the picture.
+  const sendPointer = (down) => { if (game) game.setPointer(tracker.x, tracker.y, down && !isPaused()); };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!game) return;
+    const p = pointAt(e);
+    if (!tracker.start(e.pointerId, p.x, p.y)) return;
+    // Keep the finger on the picture even if it slides off, so the release is never missed.
+    if (typeof canvas.setPointerCapture === 'function') {
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* refused: the drag still works */ }
+    }
+    // A tap on the picture resumes a game that was paused only because the page was left.
+    if (pausedBy === 'focus') setPause(null);
+    sendPointer(true);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!game) return;
+    const p = pointAt(e);
+    if (tracker.move(e.pointerId, p.x, p.y)) sendPointer(true);
+  });
+  const endPointer = (e) => {
+    if (!game || !tracker.end(e.pointerId)) return;
+    game.setPointer(tracker.x, tracker.y, false);
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('lostpointercapture', endPointer);
 
-  // Leaving the tab or the frame pauses the game; coming back resumes it, but only if the
-  // game was paused by leaving (a pause the player chose stays until they resume).
+  // Leaving the tab or the frame pauses the game and lets go of every key and finger, so nothing
+  // stays stuck. Coming back resumes it, but only if the game was paused by leaving (a pause the
+  // player chose stays until they resume). A tap on the picture also resumes (see pointerdown).
   watchFocus(window, document, {
-    onAway() { if (game && pausedBy === null) setPause('focus'); },
+    onAway() {
+      if (!game) return;
+      game.releaseAll();
+      tracker.reset();
+      if (pausedBy === null) setPause('focus');
+    },
     onBack() { if (pausedBy === 'focus') setPause(null); },
   });
 

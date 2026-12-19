@@ -158,7 +158,7 @@ fn draw() {
     drawSprite(ghostPic, ghost.c * 32 + 4, 40 + ghost.r * 32 + 4, 8)
   }
   drawSprite(runnerPic, player.c * 32 + 4, 40 + player.r * 32 + 4, 8)
-  text("Level " + level + "  Score " + score + "  Lives " + lives + "  Gems " + gemsLeft(), 8, 26, "white")
+  text("Level " + level + " Score " + score + " Lives " + lives + " Gems " + gemsLeft(), 8, 26, "white")
 }
 
 scene title {

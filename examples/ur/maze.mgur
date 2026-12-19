@@ -158,7 +158,7 @@ kaam draw() {
     drawSprite(ghostPic, ghost.c * 32 + 4, 40 + ghost.r * 32 + 4, 8)
   }
   drawSprite(runnerPic, player.c * 32 + 4, 40 + player.r * 32 + 4, 8)
-  text("Level " + level + "  Score " + score + "  Lives " + lives + "  Gems " + gemsLeft(), 8, 26, "white")
+  text("Level " + level + " Score " + score + " Lives " + lives + " Gems " + gemsLeft(), 8, 26, "white")
 }
 
 manzar title {
@@ -167,10 +167,10 @@ manzar title {
   har frame {
     clear("#0f172a")
     text("Maze Runner", 100, 130, "white")
-    text("Arrow keys ya touch se chalayein", 30, 170, "white")
+    text("Keys ya touch se chalayein", 20, 170, "white")
     text("Sare gem jama karke exit lein", 30, 195, "white")
     text("Ghost se ek zindagi jaati hai", 40, 220, "white")
-    text("Enter ya touch karein to shuru", 35, 260, "white")
+    text("Enter ya touch karein to shuru", 16, 260, "white")
   }
   jab key "Enter" {
     badlo play
@@ -225,7 +225,7 @@ manzar won {
     text("Teeno maze clear", 90, 150, "white")
     text("Score " + score, 100, 180, "white")
     text("Best " + bestScore(), 100, 200, "white")
-    text("Enter ya touch karein, phir khelein", 25, 240, "white")
+    text("Enter ya touch, phir khelein", 16, 240, "white")
   }
   jab key "Enter" {
     badlo play
@@ -246,7 +246,7 @@ manzar over {
     text("Game over", 100, 150, "white")
     text("Score " + score, 100, 180, "white")
     text("Best " + bestScore(), 100, 200, "white")
-    text("Enter ya touch karein, phir khelein", 25, 240, "white")
+    text("Enter ya touch, phir khelein", 16, 240, "white")
   }
   jab key "Enter" {
     badlo play

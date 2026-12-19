@@ -511,6 +511,13 @@ export class Game {
     this.keys.delete(name);
   }
 
+  // Lets go of every key and of the pointer. The page calls this when focus is lost, so a key
+  // or finger that was down at that moment cannot stay stuck down.
+  releaseAll() {
+    this.keys.clear();
+    this.pointer = { ...this.pointer, down: false };
+  }
+
   setPointer(x, y, down) {
     const was = this.pointer.down;
     this.pointer = { x, y, down };

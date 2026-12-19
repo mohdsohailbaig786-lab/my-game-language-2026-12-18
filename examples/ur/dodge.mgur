@@ -25,6 +25,7 @@ kaam khelKhatam() {
   parda = "khatam"
   saveBest(score)
   shake(6)
+  sound("over")
 }
 
 // Har 45 frame mein ek nayi ulka. Score badhne par gap kam hota hai, par 20 se kam nahi hota.
@@ -42,7 +43,7 @@ kaam paida() {
 
 // Sab ulkaon ko neeche girao. Lists dobara bante hain, sirf wahi ulkaen rakhte hain jo abhi screen par hain.
 kaam girao() {
-  raftaar = 3 + score / 5
+  raftaar = min(6, 3 + score / 8)
   rakho rakhX = newList()
   rakho rakhY = newList()
   dohrao i mein range(0, size(ulkaX)) {
@@ -98,7 +99,7 @@ kaam draw() {
     rect(jahazX, jahazY, 32, 16, "#4ade80")
     text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
     agar parda == "khatam" {
-      text("Khel khatam. Enter dabao", 12, 215, "white")
+      text("Khel khatam. Tap karo, dobara", 12, 215, "white")
     }
   }
 }

@@ -210,7 +210,7 @@ scene title {
     clear("#0f172a")
     text("Sky Hop", 110, 150, "white")
     text("Arrow keys move, Space jumps", 40, 190, "white")
-    text("Reach the gold flag in 3 levels", 30, 215, "white")
+    text("Reach the flag in 3 levels", 30, 215, "white")
     text("Enter or touch to start", 55, 240, "white")
   }
   when key "Enter" {
@@ -255,7 +255,7 @@ scene win {
   }
   every frame {
     clear("#0f172a")
-    text("You reached the flag on all 3 levels", 20, 150, "white")
+    text("You got the flag on 3 levels", 20, 150, "white")
     text("Score " + score, 100, 180, "white")
     text("Best " + bestScore(), 100, 200, "white")
     text("Enter or touch to play again", 30, 240, "white")

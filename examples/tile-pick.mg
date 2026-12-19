@@ -76,7 +76,7 @@ fn draw() {
   text("Mistakes " + mistakes + "   Done " + round(100 * size(row) / 6) + " percent", 12, 90, "white")
   text("Small tiles left: " + smallCount(4), 12, 120, "white")
   if finished {
-    text("Finished with " + (6 - mistakes) + " right. Enter or touch to play again", 10, 280, "white")
+    text("Score " + (6 - mistakes) + "/6. Tap to play again", 10, 280, "white")
   }
 }
 

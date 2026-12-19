@@ -1,5 +1,5 @@
 // Snake on a 20 x 25 grid. Arrow keys steer. Eat the red food to grow.
-// Hitting a wall or yourself ends the game. Touch to play again.
+// Hitting a wall or yourself ends the game. Tap to start, and tap again to play after game over.
 
 let cell = 16
 let cols = 20
@@ -18,6 +18,7 @@ let score = 0
 let over = false
 let foodX = 0
 let foodY = 0
+let started = false
 
 fn placeFood() {
   let free = false
@@ -59,6 +60,23 @@ fn endGame() {
   over = true
   saveBest(score)
   shake(6)
+  sound("over")
+}
+
+// Enter or a tap starts the game, and starts a new one after game over.
+fn begin() {
+  if over {
+    reset()
+  }
+  started = true
+}
+
+// An arrow key steers from the title screen too, and does nothing after game over.
+fn steer(nx, ny) {
+  if not over {
+    started = true
+    turn(nx, ny)
+  }
 }
 
 // One turn is used per move. A second quick key press before the next move is kept and used
@@ -144,8 +162,15 @@ fn draw() {
   }
   rect(foodX * cell + 3, foodY * cell + 3, cell - 6, cell - 6, "#f87171")
   text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
+  if not started {
+    text("Snake", 100, 110, "white")
+    text("Arrow keys or drag to steer", 14, 135, "white")
+    text("Eat the red food to grow", 22, 160, "white")
+    text("Tap to start", 90, 240, "white")
+  }
   if over {
-    text("Game over. Touch to play again", 12, 200, "white")
+    text("Game over. Tap to play again", 12, 200, "white")
+    text("Score " + score, 12, 224, "white")
   }
 }
 
@@ -154,25 +179,29 @@ when start {
 }
 
 when key "ArrowLeft" {
-  turn(-1, 0)
+  steer(-1, 0)
 }
 
 when key "ArrowRight" {
-  turn(1, 0)
+  steer(1, 0)
 }
 
 when key "ArrowUp" {
-  turn(0, -1)
+  steer(0, -1)
 }
 
 when key "ArrowDown" {
-  turn(0, 1)
+  steer(0, 1)
 }
 
-// Touch: restart after game over, otherwise steer toward the finger.
+when key "Enter" {
+  begin()
+}
+
+// Touch: start the game, or restart after game over. Otherwise steer toward the finger.
 when touch {
-  if over {
-    reset()
+  if over or not started {
+    begin()
   } else {
     let ax = pointerX() - (at(xs, 0) * cell + cell / 2)
     let ay = pointerY() - (at(ys, 0) * cell + cell / 2)
@@ -190,7 +219,7 @@ when touch {
 
 every frame {
   timer = timer + 1
-  if not over and timer >= 6 {
+  if started and not over and timer >= 6 {
     timer = 0
     step()
   }

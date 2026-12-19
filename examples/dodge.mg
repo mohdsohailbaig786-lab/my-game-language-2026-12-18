@@ -25,6 +25,7 @@ fn endGame() {
   screen = "over"
   saveBest(score)
   shake(6)
+  sound("over")
 }
 
 // A new meteor every 45 frames. The gap gets shorter as the score grows, but never below 20.
@@ -42,7 +43,7 @@ fn spawn() {
 
 // Moves every meteor down. The lists are rebuilt, so only meteors still on screen are kept.
 fn fall() {
-  speed = 3 + score / 5
+  speed = min(6, 3 + score / 8)
   let keepX = newList()
   let keepY = newList()
   for i in range(0, size(meteorX)) {
@@ -98,7 +99,7 @@ fn draw() {
     rect(shipX, shipY, 32, 16, "#4ade80")
     text("Score " + score + "  Best " + bestScore(), 8, 20, "white")
     if screen == "over" {
-      text("Game over. Press Enter", 12, 215, "white")
+      text("Game over. Tap to play again", 12, 215, "white")
     }
   }
 }

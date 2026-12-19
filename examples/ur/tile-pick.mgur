@@ -76,7 +76,7 @@ kaam draw() {
   text("Ghalti " + ghalti + "   Pura " + round(100 * size(row) / 6) + " fisad", 12, 90, "white")
   text("Chhoti tiles baaki: " + chhotiGinti(4), 12, 120, "white")
   agar khatam {
-    text("Khatam, " + (6 - ghalti) + " sahi. Enter ya touch se dobara khelen", 10, 280, "white")
+    text("Sahi " + (6 - ghalti) + "/6. Tap karo, dobara", 10, 280, "white")
   }
 }
 

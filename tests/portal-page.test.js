@@ -195,3 +195,45 @@ test('page: a Mirza error shows the friendly text and stops the game', () => {
   assert.ok(/reportGameOver/.test(p.els.msg.textContent), 'the error names the builtin');
   assert.ok(!/at |\.js|\/tmp|node:/.test(p.els.msg.textContent), 'no stack or file names reach the player');
 });
+
+const TOUCH_X = 'when touch {\n  print(pointerX())\n}\nevery frame {\n  clear("#000")\n}\n';
+const HOLD_LEFT = 'every frame {\n  if keyDown("ArrowLeft") {\n    print("left")\n  }\n}\n';
+const linesWith = (p, word) => p.els.out.textContent.split('\n').filter((l) => l === word).length;
+
+test('page: a touch on the picture lands where the finger is, with the canvas border left out', () => {
+  const p = openPage(TOUCH_X);
+  p.els.screen.clientLeft = 2; // a 2 px border around the picture
+  p.els.screen.clientTop = 2;
+  p.els.screen.dispatch('pointerdown', { clientX: 202, clientY: 102, pointerId: 1 });
+  p.frame(3);
+  assert.equal(p.els.out.textContent.split('\n').includes('200'), true, 'the touch is at x 200, not 202');
+});
+
+test('page: a key still held when the page is left is let go, so it does not stay stuck', () => {
+  const p = openPage(HOLD_LEFT);
+  p.win.dispatch('keydown', { key: 'ArrowLeft' });
+  p.frame(3);
+  const held = linesWith(p, 'left');
+  assert.ok(held > 0, 'the held key counts while the page is open');
+  p.win.dispatch('blur');
+  p.win.dispatch('focus');
+  p.frame(3);
+  assert.equal(linesWith(p, 'left'), held, 'after coming back, the key is no longer held');
+});
+
+test('page: a tap on the picture resumes a game paused because the page was left', () => {
+  const p = openPage(OVER);
+  p.win.dispatch('blur');
+  assert.ok(p.buttonText('Resume'), 'paused while away');
+  p.els.screen.dispatch('pointerdown', { clientX: 10, clientY: 10, pointerId: 2 });
+  assert.ok(p.buttonText('Pause'), 'the tap resumed the game');
+  assert.equal(p.els.status.textContent, '');
+});
+
+test('page: a tap while paused by the player does not resume the game', () => {
+  const p = openPage(OVER);
+  p.els.pad.children.find((c) => c.textContent === 'Pause').dispatch('click', {});
+  assert.ok(p.buttonText('Resume'), 'paused by the player');
+  p.els.screen.dispatch('pointerdown', { clientX: 10, clientY: 10, pointerId: 3 });
+  assert.ok(p.buttonText('Resume'), 'a tap on the picture does not undo the player pause');
+});

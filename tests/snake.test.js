@@ -15,13 +15,13 @@ const DIALECTS = [
     label: 'English',
     file: 'snake.mg',
     dialect: 'en',
-    names: { body: ['xs', 'ys'], food: ['foodX', 'foodY'], over: 'over', score: 'score' },
+    names: { body: ['xs', 'ys'], food: ['foodX', 'foodY'], over: 'over', score: 'score', started: 'started' },
   },
   {
     label: 'Roman Urdu',
     file: 'ur/snake.mgur',
     dialect: 'ur',
-    names: { body: ['jismX', 'jismY'], food: ['khanaX', 'khanaY'], over: 'khatam', score: 'score' },
+    names: { body: ['jismX', 'jismY'], food: ['khanaX', 'khanaY'], over: 'khatam', score: 'score', started: 'chalu' },
   },
 ];
 
@@ -63,8 +63,21 @@ for (const d of DIALECTS) {
     made.game.start();
     set(made, d.names.food[0], 0);
     set(made, d.names.food[1], 24);
+    // The game waits on the title screen until a key or a tap, so press Enter once to begin.
+    play(made, { 0: ['Enter'] }, 1);
     return made;
   };
+
+  test(`${d.label} snake: it waits on the title screen until a key or tap`, () => {
+    const made = createGame(src, { dialect: d.dialect, seed: SEED });
+    made.game.start();
+    const before = cells(made, d);
+    play(made, {}, 30);
+    assert.deepEqual(cells(made, d), before, 'nothing moves before the game starts');
+    assert.equal(get(made, d.names.over), false);
+    play(made, { 0: ['ArrowRight'] }, 1);
+    assert.equal(get(made, d.names.started), true, 'an arrow key starts the game');
+  });
 
   test(`${d.label} snake: it starts three cells long, heading right`, () => {
     const made = start();

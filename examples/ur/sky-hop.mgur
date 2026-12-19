@@ -210,9 +210,9 @@ manzar title {
   har frame {
     clear("#0f172a")
     text("Sky Hop", 110, 150, "white")
-    text("Arrow keys se chalein, Space se kood", 40, 190, "white")
-    text("3 level mein sunehri jhanda tak pahunchein", 30, 215, "white")
-    text("Enter ya touch se shuru karein", 55, 240, "white")
+    text("Arrow se chalein, Space se kood", 16, 190, "white")
+    text("3 level mein jhanda tak jao", 30, 215, "white")
+    text("Enter ya touch se shuru karein", 20, 240, "white")
   }
   jab key "Enter" {
     badlo play
@@ -256,7 +256,7 @@ manzar win {
   }
   har frame {
     clear("#0f172a")
-    text("Aap teeno levels mein jhande tak pahunche", 20, 150, "white")
+    text("Teeno levels mein jhanda mila", 16, 150, "white")
     text("Score " + score, 100, 180, "white")
     text("Best " + bestScore(), 100, 200, "white")
     text("Enter ya touch se phir khelein", 30, 240, "white")

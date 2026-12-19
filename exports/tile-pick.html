@@ -6,10 +6,10 @@
 <meta name="mirza-portal" content="generic">
 <title>Tile Pick</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1220; color: #e5e7eb; font-family: system-ui, sans-serif; touch-action: manipulation; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b1220; color: #e5e7eb; font-family: system-ui, sans-serif; touch-action: manipulation; }
   body { padding: 8px; box-sizing: border-box; }
   h1 { font-size: 18px; margin: 2px 0 8px; }
-  canvas#screen { display: block; margin: 0 auto; width: min(96vw, 49vh); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; }
+  canvas#screen { display: block; margin: 0 auto; width: min(96vw, 49vh); height: auto; aspect-ratio: 320 / 400; background: #0f172a; border: 1px solid #374151; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6vw; margin-top: 1.6vh; }
   #pad button { font-size: clamp(14px, 3.6vw, 26px); color: #f9fafb; background: #1f2937; border: 2px solid #6b7280; border-radius: 14px; margin: 0; padding: 0; width: min(18vw, 120px); height: min(14vw, 80px); order: 4; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   #pad button:active { background: #374151; border-color: #fde047; }
@@ -1103,6 +1103,13 @@ class Game {
     this.keys.delete(name);
   }
 
+  // Lets go of every key and of the pointer. The page calls this when focus is lost, so a key
+  // or finger that was down at that moment cannot stay stuck down.
+  releaseAll() {
+    this.keys.clear();
+    this.pointer = { ...this.pointer, down: false };
+  }
+
   setPointer(x, y, down) {
     const was = this.pointer.down;
     this.pointer = { x, y, down };
@@ -1258,6 +1265,72 @@ function writeFlag(storage, key, on) {
   }
 }
 
+// Where a finger or mouse point lands on the game canvas, in canvas pixels. box is the canvas's
+// position on the screen: left and top from getBoundingClientRect, borderLeft and borderTop from
+// clientLeft and clientTop (the canvas border, which the drawing does not cover), and clientWidth
+// and clientHeight (the size inside the border). Missing parts count as zero, or as the full size.
+function canvasPoint(clientX, clientY, box, size) {
+  const w = box.clientWidth || box.width;
+  const h = box.clientHeight || box.height;
+  const x = ((clientX - box.left - (box.borderLeft || 0)) * size.width) / w;
+  const y = ((clientY - box.top - (box.borderTop || 0)) * size.height) / h;
+  return { x, y };
+}
+
+// Follows one finger or the mouse on a surface. The first pointer that goes down is the one that
+// counts. Other pointers are ignored until it lifts, so a second finger cannot jerk the aim.
+class PointerTracker {
+  constructor() {
+    this.id = null;
+    this.down = false;
+    this.x = 0;
+    this.y = 0;
+  }
+
+  // Returns true when this pointer became the active one.
+  start(id, x, y) {
+    if (this.down) return false;
+    this.id = id;
+    this.down = true;
+    this.x = x;
+    this.y = y;
+    return true;
+  }
+
+  // Returns true when the active pointer moved.
+  move(id, x, y) {
+    if (!this.down || id !== this.id) return false;
+    this.x = x;
+    this.y = y;
+    return true;
+  }
+
+  // Returns true when the active pointer lifted (or was cancelled).
+  end(id) {
+    if (!this.down || id !== this.id) return false;
+    this.down = false;
+    this.id = null;
+    return true;
+  }
+
+  // Forgets the active pointer. Used when focus is lost, since its end event may never come.
+  reset() {
+    this.id = null;
+    this.down = false;
+  }
+}
+
+// Keeps a button's pointer on the button while the finger is down, so sliding off it does not
+// let go of the key early. Old or stub elements without capture are simply left alone.
+function captureOn(btn, e) {
+  if (!e || e.pointerId === undefined || typeof btn.setPointerCapture !== 'function') return;
+  try {
+    btn.setPointerCapture(e.pointerId);
+  } catch {
+    // Capture can be refused (for example when the pointer already ended); the button still works.
+  }
+}
+
 function sizeTarget(el) {
   el.style.minWidth = `${MIN_TOUCH_PX}px`;
   el.style.minHeight = `${MIN_TOUCH_PX}px`;
@@ -1279,6 +1352,7 @@ function mountControls(doc, root, handlers) {
     sizeTarget(btn);
     const down = (e) => {
       if (e && e.preventDefault) e.preventDefault();
+      captureOn(btn, e);
       handlers.press(key);
     };
     const up = (e) => {
@@ -1323,14 +1397,14 @@ function mountControls(doc, root, handlers) {
   };
 }
 
-return { BUTTONS, MIN_TOUCH_PX, PREF_MUTED, readFlag, writeFlag, mountControls };
+return { BUTTONS, MIN_TOUCH_PX, PREF_MUTED, readFlag, writeFlag, canvasPoint, PointerTracker, mountControls };
 })();
-const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"tiles\",\"wanted\",\"row\",\"cursor\",\"mistakes\",\"finished\"];\nconst SCENE_NAMES = [];\nconst SHAPES = [];\nconst POS = [[6,1],[6,13],[7,1],[7,14],[8,1],[8,11],[9,1],[10,1],[11,1],[15,3],[15,11],[16,3],[17,3],[17,11],[18,5],[18,17],[19,5],[19,11],[21,3],[21,12],[22,3],[23,5],[25,3],[26,3],[26,9],[27,3],[28,3],[29,3],[34,3],[35,3],[36,5],[36,10],[37,7],[39,5],[39,19],[41,3],[46,3],[46,10],[47,5],[47,13],[48,5],[48,24],[48,13],[48,10],[49,7],[49,27],[51,5],[52,5],[52,8],[52,20],[53,7],[54,7],[54,18],[55,7],[56,12],[56,25],[56,22],[57,7],[57,16],[57,28],[63,3],[64,3],[65,3],[66,3],[67,5],[67,10],[68,7],[68,14],[70,5],[71,5],[71,13],[71,20],[72,5],[72,11],[73,5],[73,11],[75,3],[75,23],[75,21],[76,3],[76,20],[76,31],[76,58],[76,56],[76,68],[76,46],[76,44],[76,73],[77,3],[77,31],[77,29],[78,3],[78,6],[79,5],[79,32],[79,27],[79,44],[84,3],[88,3],[88,13],[89,5],[89,21],[94,3],[94,15],[94,27],[94,13],[95,5],[95,21],[100,3],[104,3],[104,6],[105,5],[110,3],[110,6],[111,5],[113,5],[118,3]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined;\n  function main() {\ntk(2, 0);\ng0 = hc(\"newList\", [], 1);\ntk(2, 2);\ng1 = hc(\"newList\", [], 3);\ntk(2, 4);\ng2 = hc(\"newList\", [], 5);\ntk(2, 6);\ng3 = 0;\ntk(2, 7);\ng4 = 0;\ntk(2, 8);\ng5 = false;\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function un(fn, a, p) {\n    try { return fn(a); } catch (e) { throw locate(e, p); }\n  }\n  function bin(fn, a, b, p) {\n    try { return fn(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function gf(o, name, p) {\n    try { return getField(o, name); } catch (e) { throw locate(e, p); }\n  }\n  function sf(o, name, v, p) {\n    try { setField(o, name, v); } catch (e) { throw locate(e, p); }\n  }\n  function hc(name, args, p) {\n    try { return host.call(name, args); } catch (e) { throw locate(e, p); }\n  }\n  function mk(shape, vals) {\n    const r = Object.create(null);\n    const names = SHAPES[shape];\n    for (let i = 0; i \u003c names.length; i++) r[names[i]] = vals[i];\n    return r;\n  }\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 9);\ng0 = hc(\"newList\", [], 10);\ntk(2, 11);\nl0 = 0;\nL1: while (ck(bin(O.LT, l0, 6, 13), 13)) {\nC1: {\ntk(5, 12);\ntk(6, 14);\nhc(\"push\", [g0, hc(\"randInt\", [1, 9], 15)], 14);\ntk(4, 16);\nl0 = bin(O.ADD, l0, 1, 17);\n}\n\n}\ntk(2, 18);\ng1 = hc(\"newList\", [], 19);\ntk(2, 20);\nl1 = g0;\ntk(2, 20);\nl2 = 0;\nL2: while (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 20), 20), 20)) {\nC2: {\ntk(6, 20);\ntk(4, 20);\nl3 = hc(\"at\", [l1, l2], 20);\ntk(4, 21);\nhc(\"push\", [g1, l3], 21);\n}\ntk(4, 20);\nl2 = bin(O.ADD, l2, 1, 20);\n}\ntk(3, 22);\nhc(\"sort\", [g1], 22);\ntk(2, 23);\ng2 = hc(\"newList\", [], 24);\ntk(2, 25);\ng3 = 0;\ntk(2, 26);\ng4 = 0;\ntk(2, 27);\ng5 = false;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4;\ntk(2, 28);\nl1 = 0;\ntk(2, 29);\nl2 = g0;\ntk(2, 29);\nl3 = 0;\nL3: while (ck(bin(O.LT, l3, hc(\"_loopSize\", [l2], 29), 29), 29)) {\nC3: {\ntk(6, 29);\ntk(4, 29);\nl4 = hc(\"at\", [l2, l3], 29);\ntk(4, 30);\nif (ck(bin(O.GT, l4, l0, 31), 31)) {\ntk(1, 32);\nbreak C3;\n}\ntk(4, 33);\nl1 = bin(O.ADD, l1, 1, 34);\n}\ntk(4, 29);\nl3 = bin(O.ADD, l3, 1, 29);\n}\ntk(2, 35);\nreturn l1;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0;\ntk(3, 36);\nif (ck(un(O.NOT, g5, 37), 37)) {\ntk(4, 38);\nl0 = hc(\"removeAt\", [g0, g3], 39);\ntk(7, 40);\nif (ck(bin(O.NE, l0, hc(\"at\", [g1, hc(\"size\", [g2], 41)], 42), 43), 43)) {\ntk(4, 44);\ng4 = bin(O.ADD, g4, 1, 45);\n}\ntk(4, 46);\nhc(\"push\", [g2, l0], 46);\ntk(5, 47);\nif (ck(bin(O.EQ, hc(\"size\", [g0], 48), 0, 49), 49)) {\ntk(2, 50);\ng5 = true;\ntk(5, 51);\nhc(\"saveBest\", [bin(O.SUB, 6, g4, 52)], 51);\ntk(3, 53);\nhc(\"sound\", [\"win\"], 53);\n} else {\ntk(5, 54);\nif (ck(bin(O.GE, g3, hc(\"size\", [g0], 55), 56), 56)) {\ntk(5, 57);\ng3 = bin(O.SUB, hc(\"size\", [g0], 58), 1, 59);\n}\n}\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(3, 60);\nhc(\"clear\", [\"#0f172a\"], 60);\ntk(2, 61);\nl0 = 20;\ntk(2, 62);\nl1 = 0;\ntk(2, 63);\nl2 = g0;\ntk(2, 63);\nl3 = 0;\nL4: while (ck(bin(O.LT, l3, hc(\"_loopSize\", [l2], 63), 63), 63)) {\nC4: {\ntk(6, 63);\ntk(4, 63);\nl4 = hc(\"at\", [l2, l3], 63);\ntk(4, 64);\nif (ck(bin(O.EQ, l1, g3, 65), 65)) {\ntk(9, 66);\nhc(\"rect\", [bin(O.SUB, l0, 4, 67), 170, 52, 52, \"#facc15\"], 66);\n}\ntk(7, 68);\nhc(\"rect\", [l0, 180, 44, 44, \"#38bdf8\"], 68);\ntk(10, 69);\nhc(\"text\", [bin(O.ADD, \"\", l4, 70), bin(O.ADD, l0, 14, 71), 208, \"#0f172a\"], 69);\ntk(4, 72);\nl0 = bin(O.ADD, l0, 52, 73);\ntk(4, 74);\nl1 = bin(O.ADD, l1, 1, 75);\n}\ntk(4, 63);\nl3 = bin(O.ADD, l3, 1, 63);\n}\ntk(10, 76);\nhc(\"text\", [bin(O.ADD, \"Your row: \", hc(\"join\", [g2, \" \"], 77), 78), 12, 60, \"white\"], 76);\ntk(20, 79);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Mistakes \", g4, 80), \"   Done \", 81), hc(\"round\", [bin(O.DIV, bin(O.MUL, 100, hc(\"size\", [g2], 82), 83), 6, 84)], 85), 86), \" percent\", 87), 12, 90, \"white\"], 79);\ntk(9, 88);\nhc(\"text\", [bin(O.ADD, \"Small tiles left: \", f1(89, 4), 90), 12, 120, \"white\"], 88);\ntk(2, 91);\nif (ck(g5, 92)) {\ntk(12, 93);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, \"Finished with \", bin(O.SUB, 6, g4, 94), 95), \" right. Enter or touch to play again\", 96), 10, 280, \"white\"], 93);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(2, 97);\nf0(97);\nreturn undefined;\n}\nfunction h1() {\ntk(4, 98);\nif (ck(bin(O.GT, g3, 0, 99), 99)) {\ntk(4, 100);\ng3 = bin(O.SUB, g3, 1, 101);\n}\nreturn undefined;\n}\nfunction h2() {\ntk(7, 102);\nif (ck(bin(O.LT, g3, bin(O.SUB, hc(\"size\", [g0], 103), 1, 104), 105), 105)) {\ntk(4, 106);\ng3 = bin(O.ADD, g3, 1, 107);\n}\nreturn undefined;\n}\nfunction h3() {\ntk(2, 108);\nf2(108);\nreturn undefined;\n}\nfunction h4() {\ntk(2, 109);\nif (ck(g5, 110)) {\ntk(2, 111);\nf0(111);\n}\nreturn undefined;\n}\nfunction h5() {\ntk(2, 112);\nif (ck(g5, 113)) {\ntk(2, 114);\nf0(114);\n} else {\ntk(2, 115);\nf2(115);\n}\nreturn undefined;\n}\nfunction h6() {\ntk(2, 116);\nf3(116);\nreturn undefined;\n}\n\n  const HANDLERS = [{ kind: \"start\", key: null, scene: null, run: h0 }, { kind: \"key\", key: \"ArrowLeft\", scene: null, run: h1 }, { kind: \"key\", key: \"ArrowRight\", scene: null, run: h2 }, { kind: \"key\", key: \"Space\", scene: null, run: h3 }, { kind: \"key\", key: \"Enter\", scene: null, run: h4 }, { kind: \"touch\", key: null, scene: null, run: h5 }, { kind: \"frame\", key: null, scene: null, run: h6 }];\n  const ENTERS = [];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
+const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"tiles\",\"wanted\",\"row\",\"cursor\",\"mistakes\",\"finished\"];\nconst SCENE_NAMES = [];\nconst SHAPES = [];\nconst POS = [[6,1],[6,13],[7,1],[7,14],[8,1],[8,11],[9,1],[10,1],[11,1],[15,3],[15,11],[16,3],[17,3],[17,11],[18,5],[18,17],[19,5],[19,11],[21,3],[21,12],[22,3],[23,5],[25,3],[26,3],[26,9],[27,3],[28,3],[29,3],[34,3],[35,3],[36,5],[36,10],[37,7],[39,5],[39,19],[41,3],[46,3],[46,10],[47,5],[47,13],[48,5],[48,24],[48,13],[48,10],[49,7],[49,27],[51,5],[52,5],[52,8],[52,20],[53,7],[54,7],[54,18],[55,7],[56,12],[56,25],[56,22],[57,7],[57,16],[57,28],[63,3],[64,3],[65,3],[66,3],[67,5],[67,10],[68,7],[68,14],[70,5],[71,5],[71,13],[71,20],[72,5],[72,11],[73,5],[73,11],[75,3],[75,23],[75,21],[76,3],[76,20],[76,31],[76,58],[76,56],[76,68],[76,46],[76,44],[76,73],[77,3],[77,31],[77,29],[78,3],[78,6],[79,5],[79,24],[79,19],[79,36],[84,3],[88,3],[88,13],[89,5],[89,21],[94,3],[94,15],[94,27],[94,13],[95,5],[95,21],[100,3],[104,3],[104,6],[105,5],[110,3],[110,6],[111,5],[113,5],[118,3]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined;\n  function main() {\ntk(2, 0);\ng0 = hc(\"newList\", [], 1);\ntk(2, 2);\ng1 = hc(\"newList\", [], 3);\ntk(2, 4);\ng2 = hc(\"newList\", [], 5);\ntk(2, 6);\ng3 = 0;\ntk(2, 7);\ng4 = 0;\ntk(2, 8);\ng5 = false;\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function un(fn, a, p) {\n    try { return fn(a); } catch (e) { throw locate(e, p); }\n  }\n  function bin(fn, a, b, p) {\n    try { return fn(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function gf(o, name, p) {\n    try { return getField(o, name); } catch (e) { throw locate(e, p); }\n  }\n  function sf(o, name, v, p) {\n    try { setField(o, name, v); } catch (e) { throw locate(e, p); }\n  }\n  function hc(name, args, p) {\n    try { return host.call(name, args); } catch (e) { throw locate(e, p); }\n  }\n  function mk(shape, vals) {\n    const r = Object.create(null);\n    const names = SHAPES[shape];\n    for (let i = 0; i \u003c names.length; i++) r[names[i]] = vals[i];\n    return r;\n  }\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 9);\ng0 = hc(\"newList\", [], 10);\ntk(2, 11);\nl0 = 0;\nL1: while (ck(bin(O.LT, l0, 6, 13), 13)) {\nC1: {\ntk(5, 12);\ntk(6, 14);\nhc(\"push\", [g0, hc(\"randInt\", [1, 9], 15)], 14);\ntk(4, 16);\nl0 = bin(O.ADD, l0, 1, 17);\n}\n\n}\ntk(2, 18);\ng1 = hc(\"newList\", [], 19);\ntk(2, 20);\nl1 = g0;\ntk(2, 20);\nl2 = 0;\nL2: while (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 20), 20), 20)) {\nC2: {\ntk(6, 20);\ntk(4, 20);\nl3 = hc(\"at\", [l1, l2], 20);\ntk(4, 21);\nhc(\"push\", [g1, l3], 21);\n}\ntk(4, 20);\nl2 = bin(O.ADD, l2, 1, 20);\n}\ntk(3, 22);\nhc(\"sort\", [g1], 22);\ntk(2, 23);\ng2 = hc(\"newList\", [], 24);\ntk(2, 25);\ng3 = 0;\ntk(2, 26);\ng4 = 0;\ntk(2, 27);\ng5 = false;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4;\ntk(2, 28);\nl1 = 0;\ntk(2, 29);\nl2 = g0;\ntk(2, 29);\nl3 = 0;\nL3: while (ck(bin(O.LT, l3, hc(\"_loopSize\", [l2], 29), 29), 29)) {\nC3: {\ntk(6, 29);\ntk(4, 29);\nl4 = hc(\"at\", [l2, l3], 29);\ntk(4, 30);\nif (ck(bin(O.GT, l4, l0, 31), 31)) {\ntk(1, 32);\nbreak C3;\n}\ntk(4, 33);\nl1 = bin(O.ADD, l1, 1, 34);\n}\ntk(4, 29);\nl3 = bin(O.ADD, l3, 1, 29);\n}\ntk(2, 35);\nreturn l1;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0;\ntk(3, 36);\nif (ck(un(O.NOT, g5, 37), 37)) {\ntk(4, 38);\nl0 = hc(\"removeAt\", [g0, g3], 39);\ntk(7, 40);\nif (ck(bin(O.NE, l0, hc(\"at\", [g1, hc(\"size\", [g2], 41)], 42), 43), 43)) {\ntk(4, 44);\ng4 = bin(O.ADD, g4, 1, 45);\n}\ntk(4, 46);\nhc(\"push\", [g2, l0], 46);\ntk(5, 47);\nif (ck(bin(O.EQ, hc(\"size\", [g0], 48), 0, 49), 49)) {\ntk(2, 50);\ng5 = true;\ntk(5, 51);\nhc(\"saveBest\", [bin(O.SUB, 6, g4, 52)], 51);\ntk(3, 53);\nhc(\"sound\", [\"win\"], 53);\n} else {\ntk(5, 54);\nif (ck(bin(O.GE, g3, hc(\"size\", [g0], 55), 56), 56)) {\ntk(5, 57);\ng3 = bin(O.SUB, hc(\"size\", [g0], 58), 1, 59);\n}\n}\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(3, 60);\nhc(\"clear\", [\"#0f172a\"], 60);\ntk(2, 61);\nl0 = 20;\ntk(2, 62);\nl1 = 0;\ntk(2, 63);\nl2 = g0;\ntk(2, 63);\nl3 = 0;\nL4: while (ck(bin(O.LT, l3, hc(\"_loopSize\", [l2], 63), 63), 63)) {\nC4: {\ntk(6, 63);\ntk(4, 63);\nl4 = hc(\"at\", [l2, l3], 63);\ntk(4, 64);\nif (ck(bin(O.EQ, l1, g3, 65), 65)) {\ntk(9, 66);\nhc(\"rect\", [bin(O.SUB, l0, 4, 67), 170, 52, 52, \"#facc15\"], 66);\n}\ntk(7, 68);\nhc(\"rect\", [l0, 180, 44, 44, \"#38bdf8\"], 68);\ntk(10, 69);\nhc(\"text\", [bin(O.ADD, \"\", l4, 70), bin(O.ADD, l0, 14, 71), 208, \"#0f172a\"], 69);\ntk(4, 72);\nl0 = bin(O.ADD, l0, 52, 73);\ntk(4, 74);\nl1 = bin(O.ADD, l1, 1, 75);\n}\ntk(4, 63);\nl3 = bin(O.ADD, l3, 1, 63);\n}\ntk(10, 76);\nhc(\"text\", [bin(O.ADD, \"Your row: \", hc(\"join\", [g2, \" \"], 77), 78), 12, 60, \"white\"], 76);\ntk(20, 79);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Mistakes \", g4, 80), \"   Done \", 81), hc(\"round\", [bin(O.DIV, bin(O.MUL, 100, hc(\"size\", [g2], 82), 83), 6, 84)], 85), 86), \" percent\", 87), 12, 90, \"white\"], 79);\ntk(9, 88);\nhc(\"text\", [bin(O.ADD, \"Small tiles left: \", f1(89, 4), 90), 12, 120, \"white\"], 88);\ntk(2, 91);\nif (ck(g5, 92)) {\ntk(12, 93);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, \"Score \", bin(O.SUB, 6, g4, 94), 95), \"/6. Tap to play again\", 96), 10, 280, \"white\"], 93);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(2, 97);\nf0(97);\nreturn undefined;\n}\nfunction h1() {\ntk(4, 98);\nif (ck(bin(O.GT, g3, 0, 99), 99)) {\ntk(4, 100);\ng3 = bin(O.SUB, g3, 1, 101);\n}\nreturn undefined;\n}\nfunction h2() {\ntk(7, 102);\nif (ck(bin(O.LT, g3, bin(O.SUB, hc(\"size\", [g0], 103), 1, 104), 105), 105)) {\ntk(4, 106);\ng3 = bin(O.ADD, g3, 1, 107);\n}\nreturn undefined;\n}\nfunction h3() {\ntk(2, 108);\nf2(108);\nreturn undefined;\n}\nfunction h4() {\ntk(2, 109);\nif (ck(g5, 110)) {\ntk(2, 111);\nf0(111);\n}\nreturn undefined;\n}\nfunction h5() {\ntk(2, 112);\nif (ck(g5, 113)) {\ntk(2, 114);\nf0(114);\n} else {\ntk(2, 115);\nf2(115);\n}\nreturn undefined;\n}\nfunction h6() {\ntk(2, 116);\nf3(116);\nreturn undefined;\n}\n\n  const HANDLERS = [{ kind: \"start\", key: null, scene: null, run: h0 }, { kind: \"key\", key: \"ArrowLeft\", scene: null, run: h1 }, { kind: \"key\", key: \"ArrowRight\", scene: null, run: h2 }, { kind: \"key\", key: \"Space\", scene: null, run: h3 }, { kind: \"key\", key: \"Enter\", scene: null, run: h4 }, { kind: \"touch\", key: null, scene: null, run: h5 }, { kind: \"frame\", key: null, scene: null, run: h6 }];\n  const ENTERS = [];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
 
   const { O, getField, setField } = M_ops_js;
   const { MgError } = M_errors_js;
   const { Game, startLoop } = M_game_js;
-  const { mountControls, readFlag, writeFlag, PREF_MUTED } = M_controls_js;
+  const { mountControls, readFlag, writeFlag, PREF_MUTED, canvasPoint, PointerTracker } = M_controls_js;
   const { loadJs } = M_jsload_js;
   const { safeStorage, createHooks, createAudioGate, watchFocus, errorScreenText, GAME_KEYS, PAGE_KEYS } = M_portal_js;
 
@@ -1426,22 +1500,54 @@ const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not
   document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const pointer = (e, down) => {
-    if (!game) return;
+  // One finger (or the mouse) drives the aim and the fire. A second finger on the picture is ignored.
+  const tracker = new PointerTracker();
+  // Where the event is on the picture, in picture pixels (the canvas border is left out).
+  const pointAt = (e) => {
     const r = canvas.getBoundingClientRect();
-    const x = ((e.clientX - r.left) * canvas.width) / r.width;
-    const y = ((e.clientY - r.top) * canvas.height) / r.height;
-    game.setPointer(x, y, down);
+    return canvasPoint(e.clientX, e.clientY, {
+      left: r.left, top: r.top, width: r.width, height: r.height,
+      borderLeft: canvas.clientLeft, borderTop: canvas.clientTop,
+      clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight,
+    }, { width: canvas.width, height: canvas.height });
   };
-  canvas.addEventListener('pointerdown', (e) => pointer(e, true));
-  canvas.addEventListener('pointermove', (e) => pointer(e, e.buttons === 1));
-  canvas.addEventListener('pointerup', (e) => pointer(e, false));
-  canvas.addEventListener('pointercancel', (e) => pointer(e, false));
+  // While paused, the game gets no press from the picture.
+  const sendPointer = (down) => { if (game) game.setPointer(tracker.x, tracker.y, down && !isPaused()); };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!game) return;
+    const p = pointAt(e);
+    if (!tracker.start(e.pointerId, p.x, p.y)) return;
+    // Keep the finger on the picture even if it slides off, so the release is never missed.
+    if (typeof canvas.setPointerCapture === 'function') {
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* refused: the drag still works */ }
+    }
+    // A tap on the picture resumes a game that was paused only because the page was left.
+    if (pausedBy === 'focus') setPause(null);
+    sendPointer(true);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!game) return;
+    const p = pointAt(e);
+    if (tracker.move(e.pointerId, p.x, p.y)) sendPointer(true);
+  });
+  const endPointer = (e) => {
+    if (!game || !tracker.end(e.pointerId)) return;
+    game.setPointer(tracker.x, tracker.y, false);
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('lostpointercapture', endPointer);
 
-  // Leaving the tab or the frame pauses the game; coming back resumes it, but only if the
-  // game was paused by leaving (a pause the player chose stays until they resume).
+  // Leaving the tab or the frame pauses the game and lets go of every key and finger, so nothing
+  // stays stuck. Coming back resumes it, but only if the game was paused by leaving (a pause the
+  // player chose stays until they resume). A tap on the picture also resumes (see pointerdown).
   watchFocus(window, document, {
-    onAway() { if (game && pausedBy === null) setPause('focus'); },
+    onAway() {
+      if (!game) return;
+      game.releaseAll();
+      tracker.reset();
+      if (pausedBy === null) setPause('focus');
+    },
     onBack() { if (pausedBy === 'focus') setPause(null); },
   });
 

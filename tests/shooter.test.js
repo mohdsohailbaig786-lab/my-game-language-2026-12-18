@@ -170,7 +170,7 @@ for (const d of DIALECTS) {
     const made = start(d.file, d.dialect, { audioCtor: fakeAudio(log) });
     step(made, ['Enter']);
     // Wait for the first ship to spawn, then move it onto our ship.
-    for (let i = 0; i < 40; i++) step(made);
+    for (let i = 0; i < 60; i++) step(made);
     const g = globalsOf(made.vm);
     assert.equal(g.enemies.length > 0, true);
     const target = g.enemies[0];
@@ -193,6 +193,49 @@ for (const d of DIALECTS) {
     const again = replayGame(src, { dialect: d.dialect, seed: 11 }, log);
     assert.deepEqual(globalsOf(again.vm), globalsOf(first.vm));
     assert.equal(again.vm.sceneName(), first.vm.sceneName());
+  });
+}
+
+for (const d of DIALECTS) {
+  const tag = (name) => `${d.label} shooter: ${name}`;
+
+  test(tag('Space or the fire pad starts the game from the title, as Enter does'), () => {
+    const made = start(d.file, d.dialect);
+    assert.equal(made.vm.sceneName(), 'title');
+    step(made, ['Space']);
+    assert.equal(made.vm.sceneName(), 'play');
+  });
+
+  test(tag('Space also plays again from the game over screen'), () => {
+    const made = start(d.file, d.dialect);
+    assert.equal(botUntilOver(made), true);
+    step(made, ['Space']);
+    assert.equal(made.vm.sceneName(), 'play');
+  });
+
+  test(tag('a ship that only grazes the corner of our ship does not cost a life'), () => {
+    const made = start(d.file, d.dialect);
+    step(made, ['Enter']);
+    for (let i = 0; i < 60; i++) step(made);
+    const g = globalsOf(made.vm);
+    const target = g.enemies[0];
+    assert.equal(g.enemies.length > 0, true);
+    // Its right edge sits just left of our ship's (inset) box, so the two do not overlap.
+    target.x = g.player.x - 15;
+    target.y = g.player.y - 40;
+    const livesBefore = g.lives;
+    step(made);
+    assert.equal(globalsOf(made.vm).lives, livesBefore);
+  });
+
+  test(tag('on-screen text is short enough to fit the 320 pixel picture'), () => {
+    // Every literal text(...) line is checked at about 9.6 pixels a character (16 px monospace).
+    const lines = [...load(d.file).matchAll(/text\("([^"]*)",\s*(\d+),\s*(\d+)/g)];
+    assert.equal(lines.length >= 7, true, 'found the text lines');
+    for (const [, words, x] of lines) {
+      const right = Number(x) + words.length * 9.6;
+      assert.equal(right <= 320, true, `"${words}" would run to ${right.toFixed(0)} px`);
+    }
   });
 }
 

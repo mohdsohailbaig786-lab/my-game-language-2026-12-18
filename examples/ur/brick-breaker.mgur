@@ -189,7 +189,7 @@ manzar title {
     text("Left/Right ya drag: paddle", 30, 190, "white")
     text("Space ya tap: gend chalayein", 30, 212, "white")
     text("3 level mein sab eenten todein", 25, 234, "white")
-    text("Enter ya touch se shuru karein", 35, 268, "white")
+    text("Enter ya touch se shuru karein", 16, 268, "white")
   }
   jab key "Enter" {
     badlo play

@@ -36,6 +36,72 @@ export function writeFlag(storage, key, on) {
   }
 }
 
+// Where a finger or mouse point lands on the game canvas, in canvas pixels. box is the canvas's
+// position on the screen: left and top from getBoundingClientRect, borderLeft and borderTop from
+// clientLeft and clientTop (the canvas border, which the drawing does not cover), and clientWidth
+// and clientHeight (the size inside the border). Missing parts count as zero, or as the full size.
+export function canvasPoint(clientX, clientY, box, size) {
+  const w = box.clientWidth || box.width;
+  const h = box.clientHeight || box.height;
+  const x = ((clientX - box.left - (box.borderLeft || 0)) * size.width) / w;
+  const y = ((clientY - box.top - (box.borderTop || 0)) * size.height) / h;
+  return { x, y };
+}
+
+// Follows one finger or the mouse on a surface. The first pointer that goes down is the one that
+// counts. Other pointers are ignored until it lifts, so a second finger cannot jerk the aim.
+export class PointerTracker {
+  constructor() {
+    this.id = null;
+    this.down = false;
+    this.x = 0;
+    this.y = 0;
+  }
+
+  // Returns true when this pointer became the active one.
+  start(id, x, y) {
+    if (this.down) return false;
+    this.id = id;
+    this.down = true;
+    this.x = x;
+    this.y = y;
+    return true;
+  }
+
+  // Returns true when the active pointer moved.
+  move(id, x, y) {
+    if (!this.down || id !== this.id) return false;
+    this.x = x;
+    this.y = y;
+    return true;
+  }
+
+  // Returns true when the active pointer lifted (or was cancelled).
+  end(id) {
+    if (!this.down || id !== this.id) return false;
+    this.down = false;
+    this.id = null;
+    return true;
+  }
+
+  // Forgets the active pointer. Used when focus is lost, since its end event may never come.
+  reset() {
+    this.id = null;
+    this.down = false;
+  }
+}
+
+// Keeps a button's pointer on the button while the finger is down, so sliding off it does not
+// let go of the key early. Old or stub elements without capture are simply left alone.
+function captureOn(btn, e) {
+  if (!e || e.pointerId === undefined || typeof btn.setPointerCapture !== 'function') return;
+  try {
+    btn.setPointerCapture(e.pointerId);
+  } catch {
+    // Capture can be refused (for example when the pointer already ended); the button still works.
+  }
+}
+
 function sizeTarget(el) {
   el.style.minWidth = `${MIN_TOUCH_PX}px`;
   el.style.minHeight = `${MIN_TOUCH_PX}px`;
@@ -57,6 +123,7 @@ export function mountControls(doc, root, handlers) {
     sizeTarget(btn);
     const down = (e) => {
       if (e && e.preventDefault) e.preventDefault();
+      captureOn(btn, e);
       handlers.press(key);
     };
     const up = (e) => {

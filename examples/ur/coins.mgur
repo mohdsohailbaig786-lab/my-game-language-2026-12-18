@@ -147,9 +147,9 @@ manzar title {
   har frame {
     clear("#0f172a")
     text("Sikka Jumping", 100, 150, "white")
-    text("Arrow keys chalayein, Space kood-ta hai", 30, 190, "white")
+    text("Arrow chalayein, Space se kood", 16, 190, "white")
     text("6 sikke jama karein", 80, 215, "white")
-    text("Enter ya touch karein to shuru", 45, 240, "white")
+    text("Enter ya touch karein to shuru", 16, 240, "white")
   }
   jab key "Enter" {
     badlo play
@@ -186,10 +186,10 @@ manzar win {
   }
   har frame {
     clear("#0f172a")
-    text("Aap ne sare sikke jama kar liye", 35, 150, "white")
+    text("Aap ne sare sikke jama kar liye", 16, 150, "white")
     text("Score " + score, 100, 180, "white")
     text("Best " + bestScore(), 100, 200, "white")
-    text("Enter ya touch karein, phir khelein", 30, 240, "white")
+    text("Enter ya touch, phir khelein", 16, 240, "white")
   }
   jab key "Enter" {
     badlo play
@@ -210,7 +210,7 @@ manzar over {
     text("Game over", 100, 150, "white")
     text("Score " + score, 100, 180, "white")
     text("Best " + bestScore(), 100, 200, "white")
-    text("Enter ya touch karein, phir khelein", 25, 240, "white")
+    text("Enter ya touch, phir khelein", 16, 240, "white")
   }
   jab key "Enter" {
     badlo play

@@ -1,5 +1,6 @@
 // Catch: tokri ko arrow keys ya ungli se hilao.
-// Peeli bindiyan pakro. Teen chhootein to khel khatam. Enter ya touch se dobara shuru.
+// Peeli bindiyan pakro. Teen chhootein to khel khatam. Enter ya touch se shuru, khatam ke baad phir.
+// Bindi dheere shuru hoti hai, aur ek had se tez nahi hoti.
 
 rakho tokriX = 140
 rakho tokriY = 360
@@ -11,6 +12,7 @@ rakho giriRaftar = 2
 rakho pakri = 0
 rakho chhooti = 0
 rakho khatam = jhoot
+rakho chalu = jhoot
 
 kaam girao() {
   giriX = randInt(0, 310)
@@ -26,13 +28,27 @@ kaam dobaraShuru() {
   girao()
 }
 
+// Enter ya tap se khel shuru hota hai, aur khatam ke baad naya khel.
+kaam shuruKaro() {
+  agar khatam {
+    dobaraShuru()
+  }
+  chalu = sach
+}
+
 kaam draw() {
   clear("#0f172a")
   rect(tokriX, tokriY, tokriW, tokriH, "#38bdf8")
   circle(giriX + 5, giriY + 5, 5, "#facc15")
-  text("Pakri " + pakri + "   Chhooti " + chhooti, 8, 20, "white")
+  text("Pakri " + pakri + "  Chhooti " + chhooti + "  Best " + bestScore(), 8, 20, "white")
+  agar nahi chalu {
+    text("Catch", 120, 150, "white")
+    text("Teer keys ya drag: tokri", 14, 190, "white")
+    text("Teen chhoot jaye to khatam", 14, 215, "white")
+    text("Enter ya touch: shuru karein", 14, 240, "white")
+  }
   agar khatam {
-    text("Khel khatam. Enter ya touch dabao, dobara khelne ke liye", 10, 200, "white")
+    text("Khel khatam. Tap karo, dobara", 10, 200, "white")
   }
 }
 
@@ -41,15 +57,11 @@ jab shuru {
 }
 
 jab key "Enter" {
-  agar khatam {
-    dobaraShuru()
-  }
+  shuruKaro()
 }
 
 jab touch {
-  agar khatam {
-    dobaraShuru()
-  }
+  shuruKaro()
 }
 
 har frame {
@@ -69,19 +81,22 @@ har frame {
     agar tokriX > 320 - tokriW {
       tokriX = 320 - tokriW
     }
-    giriY = giriY + giriRaftar
-    agar hit(tokriX, tokriY, tokriW, tokriH, giriX, giriY, 10, 10) {
-      pakri = pakri + 1
-      giriRaftar = giriRaftar + 0.1
-      beep(520, 50)
-      girao()
-    } warna agar giriY > 400 {
-      chhooti = chhooti + 1
-      girao()
-      agar chhooti >= 3 {
-        khatam = sach
-        saveBest(pakri)
-        shake(6)
+    agar chalu {
+      giriY = giriY + giriRaftar
+      agar hit(tokriX, tokriY, tokriW, tokriH, giriX, giriY, 10, 10) {
+        pakri = pakri + 1
+        giriRaftar = min(5, giriRaftar + 0.1)
+        beep(520, 50)
+        girao()
+      } warna agar giriY > 400 {
+        chhooti = chhooti + 1
+        girao()
+        agar chhooti >= 3 {
+          khatam = sach
+          saveBest(pakri)
+          shake(6)
+          sound("over")
+        }
       }
     }
   }

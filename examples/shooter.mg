@@ -1,5 +1,6 @@
 // Space shooter: ships come down from the top of the screen, and your ship at the bottom
-// shoots them. Move with the arrow keys or drag. Hold Space, or keep your finger down, to fire.
+// shoots them. Move with the arrow keys or drag. Hold Space, or keep your finger down, to auto-fire.
+// The game gets harder slowly: ships come slower at first, and fall slower too.
 // Each ship you destroy is 10 points. You have 3 lives. A ship that reaches the bottom, or that
 // hits your ship, takes one life. The best score is kept on this device.
 // Press Enter or touch to start, and again after game over.
@@ -21,17 +22,17 @@ fn reset() {
   bullets = newList()
   score = 0
   lives = 3
-  timerSet("spawn", 30)
+  timerSet("spawn", 50)
   timerSet("reload", 0)
 }
 
 // The ship moves with the arrow keys, or follows the finger. It stays on the screen.
 fn moveShip() {
   if keyDown("ArrowLeft") {
-    player.x = player.x - 5
+    player.x = player.x - 6
   }
   if keyDown("ArrowRight") {
-    player.x = player.x + 5
+    player.x = player.x + 6
   }
   if pointerDown() {
     player.x = pointerX() - 10
@@ -48,11 +49,12 @@ fn fire() {
   }
 }
 
-// A new ship comes in from the top when the spawn timer is done. More score means faster spawns.
+// A new ship comes in from the top when the spawn timer is done. More score means faster spawns,
+// but slowly: the gap never gets shorter than 20 frames.
 fn spawn() {
   if timerDone("spawn") {
     push(enemies, { x: randInt(0, 304), y: -12, alive: true })
-    timerSet("spawn", max(15, 40 - score))
+    timerSet("spawn", max(20, 50 - score / 2))
   }
 }
 
@@ -66,10 +68,10 @@ fn moveBullets() {
   }
 }
 
-// Ships go down, and get a little faster as the score grows.
+// Ships go down, and get a little faster as the score grows, up to 2.5 pixels a frame.
 // A ship that reaches the bottom costs one life.
 fn moveEnemies() {
-  let speed = 1 + score / 40
+  let speed = min(2.5, 1 + score / 80)
   for e in enemies {
     e.y = e.y + speed
     if e.y > 400 {
@@ -81,18 +83,19 @@ fn moveEnemies() {
 }
 
 // A bullet that touches a ship destroys both, and gives 10 points.
-// A ship that touches our ship costs one life.
+// A ship that touches our ship costs one life. The edges are a little forgiving:
+// the bullet's box is wider than the bullet, and our ship's box is smaller than the ship.
 fn collide() {
   for e in enemies {
     for b in bullets {
-      if e.alive and b.alive and hit(b.x, b.y, 2, 6, e.x, e.y, 15, 12) {
+      if e.alive and b.alive and hit(b.x - 2, b.y, 6, 6, e.x, e.y, 15, 12) {
         e.alive = false
         b.alive = false
         score = score + 10
         sound("explode")
       }
     }
-    if e.alive and hit(player.x, player.y, 20, 16, e.x, e.y, 15, 12) {
+    if e.alive and hit(player.x + 3, player.y + 3, 14, 12, e.x, e.y, 15, 12) {
       e.alive = false
       lives = lives - 1
       sound("hit")
@@ -137,11 +140,15 @@ scene title {
   every frame {
     clear("#0f172a")
     text("Space Shooter", 90, 150, "white")
-    text("Arrow keys or drag to move", 30, 190, "white")
-    text("Space or hold a finger to fire", 24, 215, "white")
-    text("Enter or touch to start", 45, 240, "white")
+    text("Touch and drag to move", 30, 190, "white")
+    text("Hold a finger to auto-fire", 30, 215, "white")
+    text("Keyboard: arrows and Space", 30, 240, "white")
+    text("Enter or touch to start", 45, 265, "white")
   }
   when key "Enter" {
+    switch play
+  }
+  when key "Space" {
     switch play
   }
   when touch {
@@ -183,6 +190,9 @@ scene over {
     text("Enter or touch to play again", 30, 240, "white")
   }
   when key "Enter" {
+    switch play
+  }
+  when key "Space" {
     switch play
   }
   when touch {
