@@ -25,3 +25,8 @@ test('hint: "try", "catch" and "throw" get the if-check advice', () => {
   assert.match(errorFor('throw "bad"\n'), /Mirza has no "throw"\. To stop with a message/);
   assert.match(errorFor('throw "bad"\n', 'ur'), /Mirza mein "throw" nahi hota/);
 });
+
+test('hint: "new" says to use newList() or a record', () => {
+  assert.match(errorFor('let o = new list()\n'), /Mirza has no "new"\. To make an empty list use newList\(\)/);
+  assert.match(errorFor('rakho o = new list()\n', 'ur'), /Mirza mein "new" nahi hota\. Khali list ke liye newList\(\)/);
+});
