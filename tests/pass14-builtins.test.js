@@ -78,3 +78,9 @@ test('built-in trim removes spaces at both ends', () => {
   assert.deepEqual(printedBoth('print(trim("  hi  ") + "!")\n'), ['hi!']);
   assert.deepEqual(printedBoth('print(textLength(trim("   ")))\n'), ['0']);
 });
+
+test('built-in startsWith tells whether a text begins with another text', () => {
+  assert.deepEqual(printedBoth('print(startsWith("mirza", "mir"))\n'), ['true']);
+  assert.deepEqual(printedBoth('print(startsWith("mirza", "zu"))\n'), ['false']);
+  assert.deepEqual(printedBoth('if startsWith("mirza", "mir") {\n print("yes")\n}\n'), ['yes']);
+});

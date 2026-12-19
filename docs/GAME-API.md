@@ -70,6 +70,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `countOf(list, v)`: list mein `v` kitni baar aaya hai, us ki ginti. Numbers aur texts ke liye sahi chalta hai.
 - `filledList(n, v)`: `v` ki `n` copies wali nayi list. `n` 0 se 100000 ke beech poora number hona chahiye, warna error. Numbers aur texts ke liye best hai.
 - `trim(s)`: text ke aage aur peeche ke khali space hata deta hai. `trim("  hi  ")` ka matlab "hi".
+- `startsWith(s, p)`: text `s` `p` se shuru hota hai to yes, warna no. `if` mein seedha use hota hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
