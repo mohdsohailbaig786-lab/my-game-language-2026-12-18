@@ -84,3 +84,8 @@ test('hint: "String" points to toText', () => {
   assert.match(errorFor('print(String(3))\n'), /Mirza has no "String"\. To turn a value into text, use toText/);
   assert.match(errorFor('likho(String(3))\n', 'ur'), /Mirza mein "String" nahi hota/);
 });
+
+test('hint: "setTimeout" points to timerSet and timerDone', () => {
+  assert.match(errorFor('setTimeout(10)\n'), /Mirza has no "setTimeout"\. To count frames, use timerSet/);
+  assert.match(errorFor('likho(setTimeout(10))\n', 'ur'), /Mirza mein "setTimeout" nahi hota/);
+});

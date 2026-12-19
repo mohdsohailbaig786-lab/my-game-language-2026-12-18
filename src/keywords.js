@@ -27,6 +27,7 @@ const nothingWord = (name) => ({
 // Says the Mirza way for a function name that other languages use.
 const wordFor = (en, ur) => () => ({ en, ur });
 export const FOREIGN_WORDS = new Map([
+  ['setTimeout', wordFor('Mirza has no "setTimeout". To count frames, use timerSet(name, frames). timerDone(name) tells when the time is over', 'Mirza mein "setTimeout" nahi hota. Frames ginne ke liye timerSet(naam, frames) likhein. timerDone(naam) bataata hai ke waqt khatam hua ya nahi')],
   ['String', wordFor('Mirza has no "String". To turn a value into text, use toText(value)', 'Mirza mein "String" nahi hota. Value ko text banane ke liye toText(value) likhein')],
   ['parseInt', wordFor('Mirza has no "parseInt". To turn number text into a number, use toNumber(text)', 'Mirza mein "parseInt" nahi hota. Number wale text ko number banane ke liye toNumber(text) likhein')],
   ['parseFloat', wordFor('Mirza has no "parseFloat". To turn number text into a number, use toNumber(text)', 'Mirza mein "parseFloat" nahi hota. Number wale text ko number banane ke liye toNumber(text) likhein')],
