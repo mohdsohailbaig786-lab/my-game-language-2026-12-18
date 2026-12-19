@@ -73,3 +73,8 @@ test('built-in filledList makes a list of copies', () => {
 test('filledList refuses a count that is not a whole number from 0', () => {
   assert.match(errorOf('print(filledList(-1, 0))\n'), /"filledList" needs a whole number from 0 to 100000, but got -1/);
 });
+
+test('built-in trim removes spaces at both ends', () => {
+  assert.deepEqual(printedBoth('print(trim("  hi  ") + "!")\n'), ['hi!']);
+  assert.deepEqual(printedBoth('print(textLength(trim("   ")))\n'), ['0']);
+});

@@ -232,6 +232,7 @@ const DEFS = [
     }
     return Array.from({ length: n }, () => v);
   }],
+  ['trim', 's', (g, s) => s.trim()],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });
