@@ -28,6 +28,7 @@ import './portal.test.js';
 import './portal-helpers.test.js';
 import './portal-page.test.js';
 import './zip.test.js';
+import './pass14-hints.test.js';
 import './portalcheck.test.js';
 import './storetext.test.js';
 import './const-sign.test.js';

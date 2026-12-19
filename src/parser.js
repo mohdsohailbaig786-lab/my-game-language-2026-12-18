@@ -14,6 +14,7 @@ const OTHER_LANGUAGE_WORDS = new Map([
   ['func', { en: 'Mirza has no "func". To make a function, write: fn name(x) { ... }', ur: 'Mirza mein "func" nahi hota. Function banane ke liye likhein: kaam naam(x) { ... }' }],
   ['elif', { en: 'Mirza has no "elif". Use "else if" instead', ur: 'Mirza mein "elif" nahi hota. Uske bajaye "warna agar" likhein' }],
   ['console', { en: 'Mirza has no "console". To show a value on screen, use print(value)', ur: 'Mirza mein "console" nahi hota. Value dikhane ke liye likhein: likho(value)' }],
+  ['class', { en: 'Mirza has no "class". To group values, use a record like { x: 0, y: 0 }. For actions, use fn', ur: 'Mirza mein "class" nahi hota. Values ek saath rakhne ke liye record likhein, jaise { x: 0, y: 0 }. Kaam ke liye fn use karein' }],
 ]);
 
 // "Math" is a JavaScript habit. Mirza has the same math as plain words.
