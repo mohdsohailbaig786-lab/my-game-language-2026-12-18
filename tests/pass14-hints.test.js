@@ -30,3 +30,8 @@ test('hint: "new" says to use newList() or a record', () => {
   assert.match(errorFor('let o = new list()\n'), /Mirza has no "new"\. To make an empty list use newList\(\)/);
   assert.match(errorFor('rakho o = new list()\n', 'ur'), /Mirza mein "new" nahi hota\. Khali list ke liye newList\(\)/);
 });
+
+test('hint: "this" says to pass the values to a fn', () => {
+  assert.match(errorFor('print(this)\n'), /Mirza has no "this"\. Give a fn the values it needs/);
+  assert.match(errorFor('likho(this)\n', 'ur'), /Mirza mein "this" nahi hota/);
+});

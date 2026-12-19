@@ -34,6 +34,7 @@ export const FOREIGN_WORDS = new Map([
   ['map', wordFor("Mirza has no \"map\". To make a new list from another list, use a for loop and push", "Mirza mein \"map\" nahi hota. Nayi list banane ke liye dohrao aur push use karein")],
   ['filter', wordFor("Mirza has no \"filter\". To keep only some items, use a for loop with if and push", "Mirza mein \"filter\" nahi hota. Kuch items chunne ke liye dohrao aur agar ke saath push use karein")],
   ['new', wordFor("Mirza has no \"new\". To make an empty list use newList(). A record looks like { x: 1, y: 2 }", "Mirza mein \"new\" nahi hota. Khali list ke liye newList() likhein. Record aisa dikhta hai: { x: 1, y: 2 }")],
+  ['this', wordFor("Mirza has no \"this\". Give a fn the values it needs as numbers or records, like move(player, 2)", "Mirza mein \"this\" nahi hota. Fn ko jo values chahiye woh number ya record ke taur par bhejein, jaise move(player, 2)")],
 ]);
 
 // Built-in names that can also be written in a dialect (game API names stay English).
