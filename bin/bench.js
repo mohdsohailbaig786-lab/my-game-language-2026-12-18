@@ -85,6 +85,119 @@ function framesPerSecond(makeGame, frames) {
   return Math.round((frames / ms) * 1000);
 }
 
+// A stand-in for the canvas: it takes the draw calls and does nothing, and counts them.
+function stubCtx() {
+  return { fillRect() {}, fillText() {}, beginPath() {}, arc() {}, fill() {}, fillStyle: '', font: '', globalAlpha: 1 };
+}
+
+const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Space'];
+
+function makeVm(src, dialect) {
+  return createGame(src, { dialect, seed: 1, ctx: stubCtx() }).game;
+}
+
+function makeJs(src, dialect) {
+  const game = new Game({ seed: 1, ctx: stubCtx() });
+  game.attach(loadJs(compileToJs(src, { dialect }), { O, getField, setField, MgError }, game));
+  return game;
+}
+
+// Plays a game for a number of frames with the same scripted key presses and touches every time.
+// Returns the frames per second, or 0 when the game stopped with an error.
+function playFps(make, frames) {
+  const game = make();
+  game.start();
+  let s = 12345;
+  const t0 = performance.now();
+  for (let f = 0; f < frames; f++) {
+    if (f % 7 === 0) {
+      s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+      game.press(KEYS[s % KEYS.length]);
+    }
+    if (f % 7 === 3) game.release(KEYS[s % KEYS.length]);
+    if (f % 50 === 0) game.setPointer((f * 3) % 320, (f * 5) % 400, f % 100 === 0);
+    try {
+      game.tick();
+    } catch {
+      return 0;
+    }
+  }
+  return Math.round((frames / (performance.now() - t0)) * 1000);
+}
+
+function medianOf(values) {
+  const v = [...values].sort((a, b) => a - b);
+  return v[Math.floor(v.length / 2)];
+}
+
+// Small programs that each lean on one thing a game does every frame.
+const WORKLOADS = [
+  ['list loop and hit()', `let xs = newList()
+let i = 0
+while i < 100 {
+  push(xs, { x: i * 3, y: i * 2, w: 10, h: 10 })
+  i = i + 1
+}
+let hits = 0
+every frame {
+  for b in xs {
+    if hit(b.x, b.y, b.w, b.h, 150, 100, 20, 20) {
+      hits = hits + 1
+    }
+  }
+}
+`],
+  ['record fields', `let p = { x: 1, y: 2, vx: 3, vy: 4 }
+every frame {
+  let n = 0
+  while n < 50 {
+    p.x = p.x + p.vx
+    p.y = p.y + p.vy
+    if p.x > 1000 {
+      p.x = 0
+    }
+    n = n + 1
+  }
+}
+`],
+  ['function calls', `fn fib(n) {
+  if n < 2 {
+    return n
+  }
+  return fib(n - 1) + fib(n - 2)
+}
+let r = 0
+every frame {
+  r = fib(12)
+}
+`],
+  ['text joins and draw', `let score = 0
+every frame {
+  score = score + 1
+  clear("#000000")
+  let n = 0
+  while n < 20 {
+    text("Score " + score + " / " + n, 8, 10 + n * 18, "white")
+    rect(n * 10, 5, 8, 8, "#ff0000")
+    n = n + 1
+  }
+}
+`],
+  ['particles', `every frame {
+  burst(160, 200, "#ffcc00", 20, 40)
+}
+`],
+  ['sprite draw', `let s = sprite("aaaaaaaa\\na......a\\na.aaaa.a\\na.a..a.a\\na.a..a.a\\na.aaaa.a\\na......a\\naaaaaaaa", { a: "#ffffff" })
+every frame {
+  let n = 0
+  while n < 10 {
+    drawSprite(s, n * 20, 50, 2)
+    n = n + 1
+  }
+}
+`],
+];
+
 function fmt(ms) {
   return ms < 10 ? ms.toFixed(2) : ms.toFixed(1);
 }
@@ -126,6 +239,23 @@ function main() {
   }, frames);
   console.log(`VM:                  ${vmFps} frames per second, over ${frames} frames`);
   console.log(`JavaScript backend:  ${jsFps} frames per second, over ${frames} frames`);
+
+  console.log('\nEvery example played for 3000 frames with scripted key presses and touches (frames per second, median of 5).');
+  console.log('example'.padEnd(24) + 'VM'.padStart(10) + 'JS backend'.padStart(12));
+  for (const f of files) {
+    const src = readFileSync(f.path, 'utf8');
+    const vm = medianOf(Array.from({ length: 5 }, () => playFps(() => makeVm(src, f.dialect), 3000)));
+    const js = medianOf(Array.from({ length: 5 }, () => playFps(() => makeJs(src, f.dialect), 3000)));
+    console.log(f.name.padEnd(24) + String(vm).padStart(10) + String(js).padStart(12));
+  }
+
+  console.log('\nSmall workloads, 3000 frames each (frames per second, median of 5). Each leans on one thing.');
+  console.log('workload'.padEnd(24) + 'VM'.padStart(10) + 'JS backend'.padStart(12));
+  for (const [name, src] of WORKLOADS) {
+    const vm = medianOf(Array.from({ length: 5 }, () => playFps(() => makeVm(src, 'en'), 3000)));
+    const js = medianOf(Array.from({ length: 5 }, () => playFps(() => makeJs(src, 'en'), 3000)));
+    console.log(name.padEnd(24) + String(vm).padStart(10) + String(js).padStart(12));
+  }
   console.log('\nThe browser and phone numbers are not measured here. Those need a test on the device itself.');
 }
 

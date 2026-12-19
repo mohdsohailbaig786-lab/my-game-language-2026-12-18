@@ -7,9 +7,21 @@ const fail = (message) => {
   throw new MgError(message);
 };
 
-// A record is a plain object with no prototype, made by { name: value }. Lists are arrays.
+// A record is a plain object made by { name: value }. Its prototype is one shared empty object that
+// itself has no prototype, so a record has no hidden fields like "toString". (A record with no
+// prototype at all counts too.) Lists are arrays. Records made with this shared prototype keep fast
+// property access in the engine, which a prototype-less object does not.
+export const RECORD_PROTO = Object.create(null);
+const protoOf = Object.getPrototypeOf;
+
+export function newRecord() {
+  return Object.create(RECORD_PROTO);
+}
+
 export function isRecord(v) {
-  return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === null;
+  if (v === null || typeof v !== 'object') return false;
+  const p = protoOf(v);
+  return p === RECORD_PROTO || p === null;
 }
 
 export function show(v) {
@@ -44,12 +56,23 @@ function checkField(r, name) {
   throw new MgError({ en: `This record has no field "${name}". ${list}`, ur: `Is record mein field "${name}" nahi hai. ${listUr}` }, { hint: suggest(name, names) });
 }
 
+// The quick path: a real record that has the field with a value. Everything else (a missing field,
+// a field that holds "nothing", something that is not a record) goes to checkField, which has the
+// friendly errors.
 export function getField(r, name) {
+  if (r !== null && typeof r === 'object' && protoOf(r) === RECORD_PROTO) {
+    const v = r[name];
+    if (v !== undefined) return v;
+  }
   checkField(r, name);
   return r[name];
 }
 
 export function setField(r, name, v) {
+  if (r !== null && typeof r === 'object' && protoOf(r) === RECORD_PROTO && r[name] !== undefined) {
+    r[name] = v;
+    return;
+  }
   checkField(r, name);
   r[name] = v;
 }
@@ -76,22 +99,26 @@ export function add(a, b) {
 }
 
 export function sub(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
   needNumbers(a, b, '-');
   return a - b;
 }
 
 export function mul(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a * b;
   needNumbers(a, b, '*');
   return a * b;
 }
 
 export function div(a, b) {
+  if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a / b;
   needNumbers(a, b, '/');
   if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a / b;
 }
 
 export function mod(a, b) {
+  if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a % b;
   needNumbers(a, b, '%');
   if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a % b;
@@ -120,27 +147,32 @@ function needOrdered(a, b, op) {
 }
 
 export function lt(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a < b;
   needOrdered(a, b, '<');
   return a < b;
 }
 
 export function le(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a <= b;
   needOrdered(a, b, '<=');
   return a <= b;
 }
 
 export function gt(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a > b;
   needOrdered(a, b, '>');
   return a > b;
 }
 
 export function ge(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a >= b;
   needOrdered(a, b, '>=');
   return a >= b;
 }
 
 // Operator name (used by bytecode and by the JS backend) -> function.
 export const O = {
+  RECORD_PROTO,
   CHK: chk, NEG: neg, NOT: not,
   ADD: add, SUB: sub, MUL: mul, DIV: div, MOD: mod,
   EQ: eq, NE: ne, LT: lt, LE: le, GT: gt, GE: ge,
