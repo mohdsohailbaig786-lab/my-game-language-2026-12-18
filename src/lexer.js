@@ -116,6 +116,9 @@ export function lex(src, dialect = 'en') {
     if (src.startsWith('<>', i)) {
       throw new MgError({ en: 'Mirza has no "<>". To say not equal, use "!="', ur: '"<>" Mirza mein nahi hota. Barabar na ho to "!=" likhein' }, { line, col });
     }
+    if (src.startsWith('!==', i)) {
+      throw new MgError({ en: 'Mirza has no "!==". To say not equal, use "!="', ur: 'Mirza mein "!==" nahi hota. Barabar na ho to "!=" likhein' }, { line, col });
+    }
     const two = src.substr(i, 2);
     if (TWO_CHAR.includes(two)) {
       tokens.push({ type: 'op', value: two, text: two, line, col });
@@ -141,6 +144,11 @@ export function lex(src, dialect = 'en') {
       throw new MgError({ en: 'Mirza comments start with // (two slashes), not #', ur: 'Mirza mein comment // se shuru hota hai, # se nahi' }, { line, col });
     }
     if (ch === ';') {
+      const onLine = tokens.filter((tk) => tk.line === line);
+      const forAt = onLine.findIndex((tk) => tk.type === 'kw' && tk.value === 'for');
+      if (forAt >= 0 && onLine.slice(forAt + 1).some((tk) => tk.type === 'op' && tk.value === '(')) {
+        throw new MgError({ en: 'Mirza has no "( ; ; )" loop. Use: for item in list { ... }, for example for coin in coins { ... }', ur: 'Mirza mein "( ; ; )" wala loop nahi hota. Likhein: dohrao item mein list { ... }, jaise dohrao coin mein coins { ... }' }, { line, col });
+      }
       throw new MgError({ en: 'Mirza does not need ";" at the end of a line. Start the next step on a new line', ur: '";" ki zaroorat nahi. Agla kaam nayi line par likhein' }, { line, col });
     }
     if (ch === '?') {

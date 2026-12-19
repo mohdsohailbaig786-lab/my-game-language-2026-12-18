@@ -35,3 +35,24 @@ test('hint: "this" says to pass the values to a fn', () => {
   assert.match(errorFor('print(this)\n'), /Mirza has no "this"\. Give a fn the values it needs/);
   assert.match(errorFor('likho(this)\n', 'ur'), /Mirza mein "this" nahi hota/);
 });
+
+test('hint: "do" and "async" are not Mirza words', () => {
+  assert.match(errorFor('do { }\n'), /Mirza has no "do"\. Use "for item in list/);
+  assert.match(errorFor('async { }\n'), /Mirza has no "async"\. Every step runs in order/);
+  assert.match(errorFor('async { }\n', 'ur'), /Mirza mein "async" nahi hota/);
+});
+
+test('hint: "!==" says to use "!="', () => {
+  assert.match(errorFor('if a !== b { }\n'), /Mirza has no "!=="\. To say not equal, use "!="/);
+  assert.match(errorFor('agar a !== b { }\n', 'ur'), /Mirza mein "!==" nahi hota/);
+});
+
+test('hint: an unnamed fn asks for a name', () => {
+  assert.match(errorFor('let f = fn(a) { return a }\n'), /A fn needs a name here/);
+  assert.match(errorFor('rakho f = kaam(a) { wapas a }\n', 'ur'), /Yahan fn ka naam zaroori hai/);
+});
+
+test('hint: a C-style for header gets the for-in advice', () => {
+  assert.match(errorFor('for (let i = 0; i < 3; i++) { print(i) }\n'), /Mirza has no "\( ; ; \)" loop\. Use: for item in list/);
+  assert.match(errorFor('dohrao (rakho i = 0; i < 3; i++) { likho(i) }\n', 'ur'), /Mirza mein "\( ; ; \)" wala loop nahi hota/);
+});

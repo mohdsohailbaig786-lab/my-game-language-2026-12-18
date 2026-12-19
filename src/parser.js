@@ -15,6 +15,8 @@ const OTHER_LANGUAGE_WORDS = new Map([
   ['elif', { en: 'Mirza has no "elif". Use "else if" instead', ur: 'Mirza mein "elif" nahi hota. Uske bajaye "warna agar" likhein' }],
   ['console', { en: 'Mirza has no "console". To show a value on screen, use print(value)', ur: 'Mirza mein "console" nahi hota. Value dikhane ke liye likhein: likho(value)' }],
   ['class', { en: 'Mirza has no "class". To group values, use a record like { x: 0, y: 0 }. For actions, use fn', ur: 'Mirza mein "class" nahi hota. Values ek saath rakhne ke liye record likhein, jaise { x: 0, y: 0 }. Kaam ke liye fn use karein' }],
+  ['do', { en: 'Mirza has no "do". Use "for item in list { ... }" to repeat, or "while" to repeat while something is true', ur: 'Mirza mein "do" nahi hota. Dohrane ke liye "dohrao item mein list { ... }" ya "jabtak" likhein' }],
+  ['async', { en: 'Mirza has no "async". Every step runs in order, so write the steps one after another', ur: 'Mirza mein "async" nahi hota. Har step tarteeb se chalta hai, isliye steps ek ke baad ek likhein' }],
   ['import', { en: 'Mirza has no "import". A game is one file, so put all the code in that same file', ur: 'Mirza mein "import" nahi hota. Game ek hi file mein likhi jaati hai, sara code usi mein rakhein' }],
   ['export', { en: 'Mirza has no "export". A game is one file, so there is nothing to export', ur: 'Mirza mein "export" nahi hota. Game ek hi file hai, isliye kuch export karne ki zaroorat nahi' }],
   ['try', { en: 'Mirza has no "try". Check the value with if first, so no error needs catching', ur: 'Mirza mein "try" nahi hota. Pehle if se value check karein, to error pakadne ki zaroorat nahi padti' }],
@@ -115,6 +117,7 @@ export function parse(tokens) {
   // The hidden names have a space in them, so no program can write them.
   function parseFor() {
     const t = next();
+    if (isOp('(')) fail({ en: 'Mirza has no "( ; ; )" loop. Use: for item in list { ... }, for example for coin in coins { ... }', ur: 'Mirza mein "( ; ; )" wala loop nahi hota. Likhein: dohrao item mein list { ... }, jaise dohrao coin mein coins { ... }' }, cur());
     const item = expectId({ en: 'a name for each item after "for"', ur: 'dohrao ke baad har item ka ek naam' });
     if (!isKw('in')) fail({ en: `After "${item.text}" I expected "in". Example: for ${item.text} in list { ... }`, ur: `"${item.text}" ke baad "mein" chahiye tha. Misaal: dohrao ${item.text} mein list { ... }` });
     next();
@@ -338,6 +341,7 @@ export function parse(tokens) {
       case 'kw':
         if (t.value === 'true' || t.value === 'false') return node(t, { t: 'Bool', value: t.value === 'true' });
         if (t.value === 'not') return node(t, { t: 'Unary', op: 'not', expr: parseExpr(2) });
+        if (t.value === 'fn') fail({ en: 'A fn needs a name here. Write it on its own line, like fn name(x) { ... }, then call it as name(x)', ur: 'Yahan fn ka naam zaroori hai. Alag line par likhein, jaise kaam naam(x) { ... }, phir naam(x) se call karein' }, t);
         break;
       case 'op':
         if (t.value === '(') {
