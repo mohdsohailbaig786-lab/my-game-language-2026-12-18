@@ -207,6 +207,12 @@ const DEFS = [
   ['reverse', 'l', (g, l) => {
     l.reverse();
   }],
+  ['average', 'l', (g, l) => {
+    if (l.length === 0 || !l.every((v) => typeof v === 'number')) {
+      throw new MgError({ en: '"average" needs a list of numbers with at least one value', ur: '"average" ko kam se kam ek number wali list chahiye' });
+    }
+    return l.reduce((a, b) => a + b, 0) / l.length;
+  }],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });
