@@ -19,6 +19,9 @@ const OTHER_LANGUAGE_WORDS = new Map([
   ['async', { en: 'Mirza has no "async". Every step runs in order, so write the steps one after another', ur: 'Mirza mein "async" nahi hota. Har step tarteeb se chalta hai, isliye steps ek ke baad ek likhein' }],
   ['typeof', { en: 'Mirza has no "typeof". Values are numbers, texts, yes or no, lists or records, so check the value you need with if, like if x == 3 { ... }', ur: 'Mirza mein "typeof" nahi hota. Value ki kism ke liye if se check karein, jaise agar x == 3 { ... }' }],
   ['new', { en: 'Mirza has no "new". To make an empty list use newList(). A record looks like { x: 1, y: 2 }', ur: 'Mirza mein "new" nahi hota. Khali list ke liye newList() likhein. Record aisa dikhta hai: { x: 1, y: 2 }' }],
+  ['Object', { en: 'Mirza has no "Object". Keep values in a record like { x: 1, y: 2 } and read them with a dot, like rec.x', ur: 'Mirza mein "Object" nahi hota. Values record mein rakhein, jaise { x: 1, y: 2 }, aur dot se padhein, jaise rec.x' }],
+  ['JSON', { en: 'Mirza has no "JSON". To make text from a value, use toText(value)', ur: 'Mirza mein "JSON" nahi hota. Value se text banane ke liye toText(value) likhein' }],
+  ['Array', { en: 'Mirza has no "Array". Make a list with newList(), and check its size with size(list)', ur: 'Mirza mein "Array" nahi hota. List newList() se banayein, aur uska size size(list) se dekhein' }],
   ['import', { en: 'Mirza has no "import". A game is one file, so put all the code in that same file', ur: 'Mirza mein "import" nahi hota. Game ek hi file mein likhi jaati hai, sara code usi mein rakhein' }],
   ['export', { en: 'Mirza has no "export". A game is one file, so there is nothing to export', ur: 'Mirza mein "export" nahi hota. Game ek hi file hai, isliye kuch export karne ki zaroorat nahi' }],
   ['try', { en: 'Mirza has no "try". Check the value with if first, so no error needs catching', ur: 'Mirza mein "try" nahi hota. Pehle if se value check karein, to error pakadne ki zaroorat nahi padti' }],
@@ -26,7 +29,7 @@ const OTHER_LANGUAGE_WORDS = new Map([
   ['throw', { en: 'Mirza has no "throw". To stop with a message, check the value with if and print it', ur: 'Mirza mein "throw" nahi hota. Message ke saath rokne ke liye if se value check karke print karein' }],
 ]);
 // Words that are never valid inside an expression, even as a call.
-const NOT_IN_EXPRESSIONS = new Set(['typeof', 'new']);
+const NOT_IN_EXPRESSIONS = new Set(['typeof', 'new', 'Object', 'JSON', 'Array']);
 
 // "Math" is a JavaScript habit. Mirza has the same math as plain words.
 const MATH_WORD = {

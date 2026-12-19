@@ -66,3 +66,10 @@ test('hint: "new" also stops a call like print(new Date())', () => {
   assert.match(errorFor('print(new Date())\n'), /Mirza has no "new"\. To make an empty list use newList\(\)/);
   assert.match(errorFor('likho(new Date())\n', 'ur'), /Mirza mein "new" nahi hota/);
 });
+
+test('hint: "Object", "JSON" and "Array" are not Mirza words', () => {
+  assert.match(errorFor('print(Object.keys(o))\n'), /Mirza has no "Object"\. Keep values in a record/);
+  assert.match(errorFor('print(JSON.stringify(o))\n'), /Mirza has no "JSON"\. To make text from a value/);
+  assert.match(errorFor('print(Array.isArray(l))\n', 'en'), /Mirza has no "Array"\. Make a list with newList/);
+  assert.match(errorFor('likho(Object.keys(o))\n', 'ur'), /Mirza mein "Object" nahi hota/);
+});
