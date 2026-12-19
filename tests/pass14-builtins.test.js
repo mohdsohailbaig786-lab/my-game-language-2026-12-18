@@ -106,3 +106,8 @@ test('built-in toNumber turns a number text into a number', () => {
 test('toNumber refuses text that is not a number', () => {
   assert.match(errorOf('print(toNumber("abc"))\n'), /"toNumber" needs text with a number in it, but got "abc"/);
 });
+
+test('built-in toText makes text from any value', () => {
+  assert.deepEqual(printedBoth('print(toText(4) + "px")\n'), ['4px']);
+  assert.deepEqual(printedBoth('print(textLength(toText(12.5)))\n'), ['4']);
+});

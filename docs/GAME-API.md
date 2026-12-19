@@ -74,6 +74,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `endsWith(s, p)`: text `s` `p` par khatam hota hai to yes, warna no. `if` mein seedha use hota hai.
 - `repeatText(s, n)`: text `s` ko `n` baar jod kar ek text. `n` 0 se 1000 ke beech poora number hona chahiye, warna error.
 - `toNumber(s)`: number wale text ko number banata hai, jaise "42" se 42. Number na ho to error.
+- `toText(v)`: kisi bhi value ko text bana deta hai, jaise `toText(4) + "px"` ka matlab "4px".
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
