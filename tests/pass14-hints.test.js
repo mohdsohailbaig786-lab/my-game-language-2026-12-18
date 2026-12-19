@@ -18,3 +18,10 @@ test('hint: "import" and "export" say a game is one file', () => {
   assert.match(errorFor('export fn f() { }\n'), /Mirza has no "export"/);
   assert.match(errorFor('import "lib"\n', 'ur'), /Mirza mein "import" nahi hota\. Game ek hi file/);
 });
+
+test('hint: "try", "catch" and "throw" get the if-check advice', () => {
+  assert.match(errorFor('try { }\n'), /Mirza has no "try"\. Check the value with if first/);
+  assert.match(errorFor('catch { }\n'), /Mirza has no "catch"/);
+  assert.match(errorFor('throw "bad"\n'), /Mirza has no "throw"\. To stop with a message/);
+  assert.match(errorFor('throw "bad"\n', 'ur'), /Mirza mein "throw" nahi hota/);
+});
