@@ -123,3 +123,8 @@ test('built-in radians converts degrees to radians', () => {
 test('built-in degrees converts radians to degrees', () => {
   assert.deepEqual(printedBoth('print(round(degrees(pi())))\n'), ['180']);
 });
+
+test('built-in chance is a random yes or no with a chance p', () => {
+  assert.deepEqual(printedBoth('if chance(0) {\n print("yes")\n} else {\n print("no")\n}\n'), ['no']);
+  assert.deepEqual(printedBoth('if chance(1) {\n print("yes")\n} else {\n print("no")\n}\n'), ['yes']);
+});
