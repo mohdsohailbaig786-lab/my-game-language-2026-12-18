@@ -123,9 +123,21 @@ const fail = (message) => {
   throw new MgError(message);
 };
 
-// A record is a plain object with no prototype, made by { name: value }. Lists are arrays.
+// A record is a plain object made by { name: value }. Its prototype is one shared empty object that
+// itself has no prototype, so a record has no hidden fields like "toString". (A record with no
+// prototype at all counts too.) Lists are arrays. Records made with this shared prototype keep fast
+// property access in the engine, which a prototype-less object does not.
+const RECORD_PROTO = Object.create(null);
+const protoOf = Object.getPrototypeOf;
+
+function newRecord() {
+  return Object.create(RECORD_PROTO);
+}
+
 function isRecord(v) {
-  return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === null;
+  if (v === null || typeof v !== 'object') return false;
+  const p = protoOf(v);
+  return p === RECORD_PROTO || p === null;
 }
 
 function show(v) {
@@ -160,12 +172,23 @@ function checkField(r, name) {
   throw new MgError({ en: `This record has no field "${name}". ${list}`, ur: `Is record mein field "${name}" nahi hai. ${listUr}` }, { hint: suggest(name, names) });
 }
 
+// The quick path: a real record that has the field with a value. Everything else (a missing field,
+// a field that holds "nothing", something that is not a record) goes to checkField, which has the
+// friendly errors.
 function getField(r, name) {
+  if (r !== null && typeof r === 'object' && protoOf(r) === RECORD_PROTO) {
+    const v = r[name];
+    if (v !== undefined) return v;
+  }
   checkField(r, name);
   return r[name];
 }
 
 function setField(r, name, v) {
+  if (r !== null && typeof r === 'object' && protoOf(r) === RECORD_PROTO && r[name] !== undefined) {
+    r[name] = v;
+    return;
+  }
   checkField(r, name);
   r[name] = v;
 }
@@ -192,22 +215,26 @@ function add(a, b) {
 }
 
 function sub(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
   needNumbers(a, b, '-');
   return a - b;
 }
 
 function mul(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a * b;
   needNumbers(a, b, '*');
   return a * b;
 }
 
 function div(a, b) {
+  if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a / b;
   needNumbers(a, b, '/');
   if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a / b;
 }
 
 function mod(a, b) {
+  if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a % b;
   needNumbers(a, b, '%');
   if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a % b;
@@ -236,27 +263,32 @@ function needOrdered(a, b, op) {
 }
 
 function lt(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a < b;
   needOrdered(a, b, '<');
   return a < b;
 }
 
 function le(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a <= b;
   needOrdered(a, b, '<=');
   return a <= b;
 }
 
 function gt(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a > b;
   needOrdered(a, b, '>');
   return a > b;
 }
 
 function ge(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a >= b;
   needOrdered(a, b, '>=');
   return a >= b;
 }
 
 // Operator name (used by bytecode and by the JS backend) -> function.
 const O = {
+  RECORD_PROTO,
   CHK: chk, NEG: neg, NOT: not,
   ADD: add, SUB: sub, MUL: mul, DIV: div, MOD: mod,
   EQ: eq, NE: ne, LT: lt, LE: le, GT: gt, GE: ge,
@@ -268,7 +300,7 @@ const OP_OF = {
   '==': 'EQ', '!=': 'NE', '<': 'LT', '<=': 'LE', '>': 'GT', '>=': 'GE',
 };
 
-return { isRecord, show, showUr, getField, setField, chk, add, sub, mul, div, mod, neg, not, eq, ne, lt, le, gt, ge, O, OP_OF };
+return { RECORD_PROTO, newRecord, isRecord, show, showUr, getField, setField, chk, add, sub, mul, div, mod, neg, not, eq, ne, lt, le, gt, ge, O, OP_OF };
 })();
 const M_sprites_js = (function () {
 const { MgError } = M_errors_js;
@@ -632,6 +664,11 @@ function checkArg(name, kind, v, i) {
   }
 }
 
+// True when the value is the kind the function wants. A wrong one goes to checkArg for the message.
+function okKind(kind, v) {
+  return kind === 'a' || (kind === 'n' ? typeof v === 'number' : kind === 's' ? typeof v === 'string' : Array.isArray(v));
+}
+
 function fmt(v) {
   if (Array.isArray(v)) return `[${v.map(fmt).join(', ')}]`;
   if (v === undefined) return 'nothing';
@@ -832,6 +869,7 @@ class Game {
     this.audio = null;
     this.muted = muted; // when true, beep() and sound() stay quiet (the game logic is the same)
     this.bestMem = 0;
+    this.bound = new Map(); // name -> the checked function, made once by bind()
     this.keys = new Set();
     // Keys that count as held during the current step: held now, or pressed since the last step.
     this.frameKeys = new Set();
@@ -907,11 +945,18 @@ class Game {
     if (scale < 1) throw new MgError({ en: `"${name}" needs a scale of 1 or more`, ur: `"${name}" ko scale 1 ya usse zyada chahiye` });
     if (!this.ctx) return;
     const o = this.offset();
-    cells.forEach((row, r) => row.forEach((color, c) => {
-      if (color === null) return;
-      this.ctx.fillStyle = color;
-      this.ctx.fillRect(x + o + c * scale, y + o + r * scale, scale, scale);
-    }));
+    const ctx = this.ctx;
+    const x0 = x + o;
+    const y0 = y + o;
+    for (let r = 0; r < cells.length; r++) {
+      const row = cells[r];
+      for (let c = 0; c < row.length; c++) {
+        const color = row[c];
+        if (color === null) continue;
+        ctx.fillStyle = color;
+        ctx.fillRect(x0 + c * scale, y0 + r * scale, scale, scale);
+      }
+    }
   }
 
   attach(vm) {
@@ -941,13 +986,18 @@ class Game {
   // Moves every dot one frame and drops the ones whose life is over.
   stepParticles() {
     if (this.particles.length === 0) return;
-    for (const p of this.particles) {
+    // The live dots are packed to the front of the same list, so no new list is made each frame.
+    const list = this.particles;
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
       p.x += p.vx;
       p.y += p.vy;
       p.vy += 0.08;
       p.life -= 1;
+      if (p.life > 0) list[n++] = p;
     }
-    this.particles = this.particles.filter((p) => p.life > 0);
+    list.length = n;
   }
 
   // Draws the dots on top of the frame. With reduced motion they are still counted and moved
@@ -979,11 +1029,58 @@ class Game {
     return end === undefined ? 0 : Math.max(0, end - this.frames);
   }
 
-  call(name, args) {
+  // The checked version of one game function, made once. The checks and the messages are the
+  // same as in call(); the VM and the JavaScript backend keep these and call them directly.
+  bind(name) {
+    const have = this.bound.get(name);
+    if (have !== undefined) return have;
     const def = TABLE.get(name);
-    if (!def) throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
-    [...def.sig].forEach((kind, i) => checkArg(name, kind, args[i], i));
-    return def.fn(this, ...args);
+    let f;
+    if (!def) {
+      f = () => {
+        throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
+      };
+    } else {
+      const g = this;
+      const fn = def.fn;
+      const kinds = def.sig.split('');
+      const n = kinds.length;
+      const [k0, k1, k2] = kinds;
+      if (n === 0) {
+        f = () => fn(g);
+      } else if (n === 1) {
+        f = (a) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          return fn(g, a);
+        };
+      } else if (n === 2) {
+        f = (a, b) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          if (!okKind(k1, b)) checkArg(name, k1, b, 1);
+          return fn(g, a, b);
+        };
+      } else if (n === 3) {
+        f = (a, b, c) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          if (!okKind(k1, b)) checkArg(name, k1, b, 1);
+          if (!okKind(k2, c)) checkArg(name, k2, c, 2);
+          return fn(g, a, b, c);
+        };
+      } else {
+        f = function (a, b, c, d, e, h, i, j) {
+          for (let x = 0; x < n; x++) {
+            if (!okKind(kinds[x], arguments[x])) checkArg(name, kinds[x], arguments[x], x);
+          }
+          return fn(g, a, b, c, d, e, h, i, j);
+        };
+      }
+    }
+    this.bound.set(name, f);
+    return f;
+  }
+
+  call(name, args) {
+    return this.bind(name)(...args);
   }
 
   print(line) {
@@ -1119,15 +1216,21 @@ class Game {
   // One fixed step. Input that arrived since the last step is handled first.
   tick() {
     // A quick tap (press and release between two steps) still counts as held for one step.
-    const held = new Set([...this.keys, ...this.pendingKeys]);
+    const pending = this.pendingKeys;
+    let held;
+    if (pending.length === 0) {
+      held = this.keys;
+    } else {
+      held = new Set(this.keys);
+      for (const k of pending) held.add(k);
+    }
     this.frameKeys = held;
-    const entry = {
-      keys: this.pendingKeys,
-      touches: this.pendingTouches,
-      held: [...held],
-      pointer: { ...this.pointer },
-    };
-    this.pendingKeys = [];
+    const touches = this.pendingTouches;
+    // The input is only copied into a record when a recording is running.
+    const entry = this.recording
+      ? { keys: pending, touches, held: [...held], pointer: { ...this.pointer } }
+      : { keys: pending, touches };
+    if (pending.length !== 0 || this.recording) this.pendingKeys = [];
     this.pendingTouches = 0;
     if (this.recording) this.recording.push(entry);
     this.advance(entry);
@@ -1407,7 +1510,7 @@ function mountControls(doc, root, handlers) {
 
 return { BUTTONS, MIN_TOUCH_PX, PREF_MUTED, readFlag, writeFlag, canvasPoint, PointerTracker, mountControls };
 })();
-const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"mazeColors\",\"map1\",\"map2\",\"map3\",\"runnerPic\",\"ghostPic\",\"curMap\",\"level\",\"score\",\"lives\",\"finished\",\"player\",\"startC\",\"startR\",\"gems\",\"ghosts\"];\nconst SCENE_NAMES = [\"title\",\"play\",\"won\",\"over\"];\nconst SHAPES = [[\"w\",\"e\",\"g\",\"s\"],[\"b\"],[\"o\"],[\"c\",\"r\"],[\"c\",\"r\",\"dc\",\"dr\"],[\"c\",\"r\",\"got\"],[\"c\",\"r\"],[\"c\",\"r\"]];\nconst POS = [[8,1],[10,1],[10,12],[11,1],[11,12],[12,1],[12,12],[14,1],[14,17],[15,1],[15,16],[17,1],[18,1],[19,1],[20,1],[21,1],[22,1],[23,1],[24,1],[25,1],[25,12],[26,1],[26,14],[30,3],[36,3],[37,3],[37,8],[38,5],[40,3],[40,8],[41,5],[43,3],[43,8],[44,5],[46,3],[46,10],[47,3],[47,12],[48,3],[48,21],[48,12],[49,5],[49,23],[49,14],[50,7],[50,10],[50,31],[51,9],[53,7],[53,10],[53,31],[54,9],[55,9],[59,3],[60,3],[60,8],[61,5],[62,5],[62,21],[64,3],[64,8],[65,5],[66,5],[66,21],[67,5],[69,3],[69,8],[70,5],[71,5],[72,5],[74,3],[75,3],[80,3],[81,3],[82,5],[82,16],[83,7],[83,13],[86,3],[92,3],[92,19],[92,21],[93,3],[93,19],[93,21],[94,3],[94,11],[94,34],[95,12],[96,12],[97,5],[98,7],[98,18],[98,30],[98,32],[98,46],[98,48],[99,13],[100,9],[100,23],[101,9],[104,5],[104,8],[104,19],[104,28],[104,51],[105,7],[112,3],[112,17],[113,3],[114,3],[114,12],[115,5],[117,5],[117,21],[123,3],[124,5],[124,20],[124,30],[124,22],[125,5],[125,20],[125,30],[125,22],[126,5],[126,8],[126,31],[127,13],[127,28],[127,20],[128,13],[128,28],[128,20],[130,13],[131,13],[139,3],[140,5],[140,8],[140,36],[140,48],[140,38],[140,60],[140,72],[140,62],[141,7],[141,21],[142,7],[143,7],[144,7],[150,3],[151,3],[152,3],[153,5],[153,16],[154,7],[154,18],[154,20],[154,25],[154,40],[154,42],[154,34],[154,47],[157,3],[158,5],[158,32],[158,34],[158,39],[158,55],[158,57],[158,47],[158,62],[160,3],[160,32],[160,34],[160,39],[160,56],[160,58],[160,47],[160,63],[161,3],[161,17],[161,25],[161,37],[161,45],[161,57],[161,65],[161,78],[161,76],[168,5],[169,5],[170,5],[171,5],[172,5],[173,5],[176,5],[179,5],[191,5],[191,13],[194,5],[197,5],[197,16],[200,5],[203,5],[203,8],[204,7],[205,7],[207,5],[208,5],[209,5],[209,14],[210,7],[212,5],[212,8],[213,7],[224,5],[225,5],[226,5],[226,19],[227,5],[227,20],[227,18],[228,5],[231,5],[234,5],[246,5],[247,5],[248,5],[248,19],[249,5],[249,20],[249,18],[250,5],[253,5],[256,5],[185,5],[186,5],[187,5],[188,5],[220,5],[221,5],[240,5],[241,5],[242,5],[243,5]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined, g6 = undefined, g7 = undefined, g8 = undefined, g9 = undefined, g10 = undefined, g11 = undefined, g12 = undefined, g13 = undefined, g14 = undefined, g15 = undefined;\n  function main() {\ntk(6, 0);\ng0 = mk(0, [\"#334155\", \"#4ade80\", \"#0f172a\", \"#1e293b\"]);\ntk(4, 1);\ng1 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg.....gw\\nw.wwwww.ww\\nw.w...w..w\\nw.w.w.w.ww\\nw...w.wg.w\\nww.ww.ww.w\\nwg.....w.w\\nw.wwww.w.w\\nw.g....w.e\\nwwwwwwwwww\", g0], 2);\ntk(4, 3);\ng2 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg...w..w\\nw.ww.ww.gw\\nw....w...w\\nwwww.w.w.w\\nwg...w.g.w\\nw.w.w...ww\\nw.w.wwwg.w\\nw.w......w\\nw.wwwwww..\\nwwwwwwwwwe\", g0], 4);\ntk(4, 5);\ng3 = hc(\"sprite\", [\"wwwwwwwwww\\nwsg.g.g..w\\nw.wwww.w.w\\nw.w..w...w\\nwgw.ww.gww\\nw..g.w..ww\\nww.w.w...w\\nw.wg.w.w.w\\nw..w...wg.\\nww.w.wgw..\\nwwwwwwwwwe\", g0], 6);\ntk(5, 7);\ng4 = hc(\"sprite\", [\"bbb\\nbbb\\n.b.\", mk(1, [\"#60a5fa\"])], 8);\ntk(5, 9);\ng5 = hc(\"sprite\", [\"ooo\\nooo\\no.o\", mk(2, [\"#f87171\"])], 10);\ntk(2, 11);\ng6 = g1;\ntk(2, 12);\ng7 = 1;\ntk(2, 13);\ng8 = 0;\ntk(2, 14);\ng9 = 3;\ntk(2, 15);\ng10 = false;\ntk(4, 16);\ng11 = mk(3, [1, 1]);\ntk(2, 17);\ng12 = 1;\ntk(2, 18);\ng13 = 1;\ntk(2, 19);\ng14 = hc(\"newList\", [], 20);\ntk(2, 21);\ng15 = hc(\"newList\", [], 22);\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function un(fn, a, p) {\n    try { return fn(a); } catch (e) { throw locate(e, p); }\n  }\n  function bin(fn, a, b, p) {\n    try { return fn(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function gf(o, name, p) {\n    try { return getField(o, name); } catch (e) { throw locate(e, p); }\n  }\n  function sf(o, name, v, p) {\n    try { setField(o, name, v); } catch (e) { throw locate(e, p); }\n  }\n  function hc(name, args, p) {\n    try { return host.call(name, args); } catch (e) { throw locate(e, p); }\n  }\n  function mk(shape, vals) {\n    const r = Object.create(null);\n    const names = SHAPES[shape];\n    for (let i = 0; i \u003c names.length; i++) r[names[i]] = vals[i];\n    return r;\n  }\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp, l0, l1, l2, l3) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(8, 23);\nhc(\"push\", [g15, mk(4, [l0, l1, l2, l3])], 23);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4, l5, l6;\ntk(2, 24);\ng7 = l0;\ntk(4, 25);\nif (ck(bin(O.EQ, l0, 1, 26), 26)) {\ntk(2, 27);\ng6 = g1;\n}\ntk(4, 28);\nif (ck(bin(O.EQ, l0, 2, 29), 29)) {\ntk(2, 30);\ng6 = g2;\n}\ntk(4, 31);\nif (ck(bin(O.EQ, l0, 3, 32), 32)) {\ntk(2, 33);\ng6 = g3;\n}\ntk(2, 34);\ng14 = hc(\"newList\", [], 35);\ntk(2, 36);\ng15 = hc(\"newList\", [], 37);\ntk(5, 38);\nl1 = hc(\"range\", [0, hc(\"spriteHeight\", [g6], 39)], 40);\ntk(2, 38);\nl2 = 0;\nL1: while (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 38), 38), 38)) {\nC1: {\ntk(6, 38);\ntk(4, 38);\nl3 = hc(\"at\", [l1, l2], 38);\ntk(5, 41);\nl4 = hc(\"range\", [0, hc(\"spriteWidth\", [g6], 42)], 43);\ntk(2, 41);\nl5 = 0;\nL2: while (ck(bin(O.LT, l5, hc(\"_loopSize\", [l4], 41), 41), 41)) {\nC2: {\ntk(6, 41);\ntk(4, 41);\nl6 = hc(\"at\", [l4, l5], 41);\ntk(7, 44);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l6, l3], 45), \"#0f172a\", 46), 46)) {\ntk(7, 47);\nhc(\"push\", [g14, mk(5, [l6, l3, false])], 47);\n}\ntk(7, 48);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l6, l3], 49), \"#1e293b\", 50), 50)) {\ntk(2, 51);\ng12 = l6;\ntk(2, 52);\ng13 = l3;\n}\n}\ntk(4, 41);\nl5 = bin(O.ADD, l5, 1, 41);\n}\n}\ntk(4, 38);\nl2 = bin(O.ADD, l2, 1, 38);\n}\ntk(4, 53);\ng11 = mk(6, [g12, g13]);\ntk(4, 54);\nif (ck(bin(O.EQ, l0, 1, 55), 55)) {\ntk(6, 56);\nf0(56, 3, 3, 1, 0);\ntk(7, 57);\nf0(57, 4, 7, un(O.NEG, 1, 58), 0);\n}\ntk(4, 59);\nif (ck(bin(O.EQ, l0, 2, 60), 60)) {\ntk(6, 61);\nf0(61, 2, 3, 1, 0);\ntk(7, 62);\nf0(62, 6, 8, un(O.NEG, 1, 63), 0);\ntk(6, 64);\nf0(64, 5, 6, 1, 0);\n}\ntk(4, 65);\nif (ck(bin(O.EQ, l0, 3, 66), 66)) {\ntk(6, 67);\nf0(67, 3, 3, 1, 0);\ntk(6, 68);\nf0(68, 4, 8, 1, 0);\ntk(6, 69);\nf0(69, 5, 1, 1, 0);\n}\ntk(4, 70);\nhc(\"timerSet\", [\"ghost\", 12], 70);\ntk(4, 71);\nhc(\"timerSet\", [\"safe\", 60], 71);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 72);\nl0 = 0;\ntk(2, 73);\nl1 = g14;\ntk(2, 73);\nl2 = 0;\nL3: while (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 73), 73), 73)) {\nC3: {\ntk(6, 73);\ntk(4, 73);\nl3 = hc(\"at\", [l1, l2], 73);\ntk(4, 74);\nif (ck(un(O.NOT, gf(l3, \"got\", 75), 75), 75)) {\ntk(4, 76);\nl0 = bin(O.ADD, l0, 1, 77);\n}\n}\ntk(4, 73);\nl2 = bin(O.ADD, l2, 1, 73);\n}\ntk(2, 78);\nreturn l0;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp, l0, l1) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l2, l3, l4, l5, l6;\ntk(5, 79);\nl2 = bin(O.ADD, gf(g11, \"c\", 80), l0, 81);\ntk(5, 82);\nl3 = bin(O.ADD, gf(g11, \"r\", 83), l1, 84);\ntk(8, 85);\nif (ck(un(O.NOT, bin(O.EQ, hc(\"tileAt\", [g6, l2, l3], 86), \"#334155\", 87), 87), 87)) {\ntk(3, 88);\nsf(g11, \"c\", l2, 88);\ntk(3, 89);\nsf(g11, \"r\", l3, 89);\ntk(2, 90);\nl4 = g14;\ntk(2, 90);\nl5 = 0;\nL4: while (ck(bin(O.LT, l5, hc(\"_loopSize\", [l4], 90), 90), 90)) {\nC4: {\ntk(6, 90);\ntk(4, 90);\nl6 = hc(\"at\", [l4, l5], 90);\ntk(16, 91);\nif (ck((ck((ck(un(O.NOT, gf(l6, \"got\", 92), 92), 92) ? ck(bin(O.EQ, gf(l6, \"c\", 93), l2, 94), 94) : false), 94) ? ck(bin(O.EQ, gf(l6, \"r\", 95), l3, 96), 96) : false), 96)) {\ntk(3, 97);\nsf(l6, \"got\", true, 97);\ntk(4, 98);\ng8 = bin(O.ADD, g8, 10, 99);\ntk(3, 100);\nhc(\"sound\", [\"coin\"], 100);\n}\n}\ntk(4, 90);\nl5 = bin(O.ADD, l5, 1, 90);\n}\ntk(12, 101);\nif (ck((ck(bin(O.EQ, f2(102), 0, 103), 103) ? ck(bin(O.EQ, hc(\"tileAt\", [g6, l2, l3], 104), \"#4ade80\", 105), 105) : false), 105)) {\ntk(2, 106);\nf4(106);\n}\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f4(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(4, 107);\ng8 = bin(O.ADD, g8, 50, 108);\ntk(3, 109);\nhc(\"sound\", [\"win\"], 109);\ntk(4, 110);\nif (ck(bin(O.EQ, g7, 3, 111), 111)) {\ntk(2, 112);\ng10 = true;\n} else {\ntk(5, 113);\nf1(113, bin(O.ADD, g7, 1, 114));\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f5(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(2, 115);\nl0 = g15;\ntk(2, 115);\nl1 = 0;\nL5: while (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 115), 115), 115)) {\nC5: {\ntk(6, 115);\ntk(4, 115);\nl2 = hc(\"at\", [l0, l1], 115);\ntk(6, 116);\nl3 = bin(O.ADD, gf(l2, \"c\", 117), gf(l2, \"dc\", 118), 119);\ntk(6, 120);\nl4 = bin(O.ADD, gf(l2, \"r\", 121), gf(l2, \"dr\", 122), 123);\ntk(7, 124);\nif (ck(bin(O.EQ, hc(\"tileAt\", [g6, l3, l4], 125), \"#334155\", 126), 126)) {\ntk(6, 127);\nsf(l2, \"dc\", bin(O.SUB, 0, gf(l2, \"dc\", 128), 129), 127);\ntk(6, 130);\nsf(l2, \"dr\", bin(O.SUB, 0, gf(l2, \"dr\", 131), 132), 130);\n} else {\ntk(3, 133);\nsf(l2, \"c\", l3, 133);\ntk(3, 134);\nsf(l2, \"r\", l4, 134);\n}\n}\ntk(4, 115);\nl1 = bin(O.ADD, l1, 1, 115);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f6(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2;\ntk(2, 135);\nl0 = g15;\ntk(2, 135);\nl1 = 0;\nL6: while (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 135), 135), 135)) {\nC6: {\ntk(6, 135);\ntk(4, 135);\nl2 = hc(\"at\", [l0, l1], 135);\ntk(17, 136);\nif (ck((ck((ck(hc(\"timerDone\", [\"safe\"], 137), 137) ? ck(bin(O.EQ, gf(l2, \"c\", 138), gf(g11, \"c\", 139), 140), 140) : false), 140) ? ck(bin(O.EQ, gf(l2, \"r\", 141), gf(g11, \"r\", 142), 143), 143) : false), 143)) {\ntk(4, 144);\ng9 = bin(O.SUB, g9, 1, 145);\ntk(4, 146);\ng11 = mk(7, [g12, g13]);\ntk(4, 147);\nhc(\"timerSet\", [\"safe\", 60], 147);\ntk(3, 148);\nhc(\"sound\", [\"hit\"], 148);\n}\n}\ntk(4, 135);\nl1 = bin(O.ADD, l1, 1, 135);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f7(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4, l5;\ntk(3, 149);\nhc(\"clear\", [\"#0f172a\"], 149);\ntk(6, 150);\nhc(\"drawSprite\", [g6, 0, 40, 32], 150);\ntk(2, 151);\nl0 = g14;\ntk(2, 151);\nl1 = 0;\nL7: while (ck(bin(O.LT, l1, hc(\"_loopSize\", [l0], 151), 151), 151)) {\nC7: {\ntk(6, 151);\ntk(4, 151);\nl2 = hc(\"at\", [l0, l1], 151);\ntk(4, 152);\nif (ck(un(O.NOT, gf(l2, \"got\", 153), 153), 153)) {\ntk(18, 154);\nhc(\"circle\", [bin(O.ADD, bin(O.MUL, gf(l2, \"c\", 155), 32, 156), 16, 157), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(l2, \"r\", 158), 32, 159), 160), 16, 161), 6, \"#fde047\"], 154);\n}\n}\ntk(4, 151);\nl1 = bin(O.ADD, l1, 1, 151);\n}\ntk(2, 162);\nl3 = g15;\ntk(2, 162);\nl4 = 0;\nL8: while (ck(bin(O.LT, l4, hc(\"_loopSize\", [l3], 162), 162), 162)) {\nC8: {\ntk(6, 162);\ntk(4, 162);\nl5 = hc(\"at\", [l3, l4], 162);\ntk(18, 163);\nhc(\"drawSprite\", [g5, bin(O.ADD, bin(O.MUL, gf(l5, \"c\", 164), 32, 165), 4, 166), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(l5, \"r\", 167), 32, 168), 169), 4, 170), 8], 163);\n}\ntk(4, 162);\nl4 = bin(O.ADD, l4, 1, 162);\n}\ntk(18, 171);\nhc(\"drawSprite\", [g4, bin(O.ADD, bin(O.MUL, gf(g11, \"c\", 172), 32, 173), 4, 174), bin(O.ADD, bin(O.ADD, 40, bin(O.MUL, gf(g11, \"r\", 175), 32, 176), 177), 4, 178), 8], 171);\ntk(20, 179);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Level \", g7, 180), \" Score \", 181), g8, 182), \" Lives \", 183), g9, 184), \" Gems \", 185), f2(186), 187), 8, 26, \"white\"], 179);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(3, 188);\nhc(\"clear\", [\"#0f172a\"], 188);\ntk(6, 189);\nhc(\"text\", [\"Maze Runner\", 100, 130, \"white\"], 189);\ntk(6, 190);\nhc(\"text\", [\"Arrow keys or touch to move\", 40, 170, \"white\"], 190);\ntk(6, 191);\nhc(\"text\", [\"Collect every gem, then exit\", 40, 195, \"white\"], 191);\ntk(6, 192);\nhc(\"text\", [\"Ghosts take one life each\", 50, 220, \"white\"], 192);\ntk(6, 193);\nhc(\"text\", [\"Enter or touch to start\", 50, 260, \"white\"], 193);\nreturn undefined;\n}\nfunction h1() {\ntk(1, 194);\npending = 1;\nreturn undefined;\n}\nfunction h2() {\ntk(1, 195);\npending = 1;\nreturn undefined;\n}\nfunction h3() {\ntk(5, 196);\nf3(196, un(O.NEG, 1, 197), 0);\nreturn undefined;\n}\nfunction h4() {\ntk(4, 198);\nf3(198, 1, 0);\nreturn undefined;\n}\nfunction h5() {\ntk(5, 199);\nf3(199, 0, un(O.NEG, 1, 200));\nreturn undefined;\n}\nfunction h6() {\ntk(4, 201);\nf3(201, 0, 1);\nreturn undefined;\n}\nfunction h7() {\ntk(3, 202);\nif (ck(hc(\"timerDone\", [\"ghost\"], 203), 203)) {\ntk(2, 204);\nf5(204);\ntk(4, 205);\nhc(\"timerSet\", [\"ghost\", 12], 205);\n}\ntk(2, 206);\nf6(206);\ntk(2, 207);\nf7(207);\ntk(4, 208);\nif (ck(bin(O.LE, g9, 0, 209), 209)) {\ntk(1, 210);\npending = 3;\n}\ntk(2, 211);\nif (ck(g10, 212)) {\ntk(1, 213);\npending = 2;\n}\nreturn undefined;\n}\nfunction h8() {\ntk(3, 214);\nhc(\"clear\", [\"#0f172a\"], 214);\ntk(6, 215);\nhc(\"text\", [\"All 3 mazes clear\", 80, 150, \"white\"], 215);\ntk(8, 216);\nhc(\"text\", [bin(O.ADD, \"Score \", g8, 217), 100, 180, \"white\"], 216);\ntk(8, 218);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 219), 220), 100, 200, \"white\"], 218);\ntk(6, 221);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 221);\nreturn undefined;\n}\nfunction h9() {\ntk(1, 222);\npending = 1;\nreturn undefined;\n}\nfunction h10() {\ntk(1, 223);\npending = 1;\nreturn undefined;\n}\nfunction h11() {\ntk(3, 224);\nhc(\"clear\", [\"#0f172a\"], 224);\ntk(6, 225);\nhc(\"text\", [\"Game over\", 100, 150, \"white\"], 225);\ntk(8, 226);\nhc(\"text\", [bin(O.ADD, \"Score \", g8, 227), 100, 180, \"white\"], 226);\ntk(8, 228);\nhc(\"text\", [bin(O.ADD, \"Best \", hc(\"bestScore\", [], 229), 230), 100, 200, \"white\"], 228);\ntk(6, 231);\nhc(\"text\", [\"Enter or touch to play again\", 30, 240, \"white\"], 231);\nreturn undefined;\n}\nfunction h12() {\ntk(1, 232);\npending = 1;\nreturn undefined;\n}\nfunction h13() {\ntk(1, 233);\npending = 1;\nreturn undefined;\n}\nfunction e0() {\n\nreturn undefined;\n}\nfunction e1() {\ntk(2, 234);\ng8 = 0;\ntk(2, 235);\ng9 = 3;\ntk(2, 236);\ng10 = false;\ntk(3, 237);\nf1(237, 1);\nreturn undefined;\n}\nfunction e2() {\ntk(3, 238);\nhc(\"saveBest\", [g8], 238);\ntk(3, 239);\nhc(\"sound\", [\"win\"], 239);\nreturn undefined;\n}\nfunction e3() {\ntk(3, 240);\nhc(\"saveBest\", [g8], 240);\ntk(3, 241);\nhc(\"reportGameOver\", [g8], 241);\ntk(3, 242);\nhc(\"sound\", [\"over\"], 242);\ntk(3, 243);\nhc(\"shake\", [6], 243);\nreturn undefined;\n}\n  const HANDLERS = [{ kind: \"frame\", key: null, scene: 0, run: h0 }, { kind: \"key\", key: \"Enter\", scene: 0, run: h1 }, { kind: \"touch\", key: null, scene: 0, run: h2 }, { kind: \"key\", key: \"ArrowLeft\", scene: 1, run: h3 }, { kind: \"key\", key: \"ArrowRight\", scene: 1, run: h4 }, { kind: \"key\", key: \"ArrowUp\", scene: 1, run: h5 }, { kind: \"key\", key: \"ArrowDown\", scene: 1, run: h6 }, { kind: \"frame\", key: null, scene: 1, run: h7 }, { kind: \"frame\", key: null, scene: 2, run: h8 }, { kind: \"key\", key: \"Enter\", scene: 2, run: h9 }, { kind: \"touch\", key: null, scene: 2, run: h10 }, { kind: \"frame\", key: null, scene: 3, run: h11 }, { kind: \"key\", key: \"Enter\", scene: 3, run: h12 }, { kind: \"touch\", key: null, scene: 3, run: h13 }];\n  const ENTERS = [e0, e1, e2, e3];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
+const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"mazeColors\",\"map1\",\"map2\",\"map3\",\"runnerPic\",\"ghostPic\",\"curMap\",\"level\",\"score\",\"lives\",\"finished\",\"player\",\"startC\",\"startR\",\"gems\",\"ghosts\"];\nconst SCENE_NAMES = [\"title\",\"play\",\"won\",\"over\"];\nconst SHAPES = [[\"w\",\"e\",\"g\",\"s\"],[\"b\"],[\"o\"],[\"c\",\"r\"],[\"c\",\"r\",\"dc\",\"dr\"],[\"c\",\"r\",\"got\"]];\nconst POS = [[8,1],[10,1],[10,12],[11,1],[11,12],[12,1],[12,12],[14,1],[14,17],[15,1],[15,16],[17,1],[18,1],[19,1],[20,1],[21,1],[22,1],[23,1],[24,1],[25,1],[25,12],[26,1],[26,14],[30,3],[36,3],[37,3],[37,8],[38,5],[40,3],[40,8],[41,5],[43,3],[43,8],[44,5],[46,3],[46,10],[47,3],[47,12],[48,3],[48,21],[48,12],[49,5],[49,23],[49,14],[50,7],[50,10],[50,31],[51,9],[53,7],[53,10],[53,31],[54,9],[55,9],[59,3],[60,3],[60,8],[61,5],[62,5],[62,21],[64,3],[64,8],[65,5],[66,5],[66,21],[67,5],[69,3],[69,8],[70,5],[71,5],[72,5],[74,3],[75,3],[80,3],[81,3],[82,5],[82,16],[83,7],[83,13],[86,3],[86,10],[92,3],[92,19],[92,21],[93,3],[93,19],[93,21],[94,3],[94,11],[94,34],[95,12],[96,12],[97,5],[98,7],[98,18],[98,30],[98,32],[98,46],[98,48],[99,13],[100,9],[100,23],[101,9],[104,5],[104,8],[104,19],[104,28],[104,51],[105,7],[112,3],[112,17],[113,3],[114,3],[114,12],[115,5],[117,5],[117,21],[123,3],[124,5],[124,20],[124,30],[124,22],[125,5],[125,20],[125,30],[125,22],[126,5],[126,8],[126,31],[127,13],[127,28],[127,20],[128,13],[128,28],[128,20],[130,13],[131,13],[139,3],[140,5],[140,8],[140,36],[140,48],[140,38],[140,60],[140,72],[140,62],[141,7],[141,21],[142,7],[143,7],[144,7],[150,3],[151,3],[152,3],[153,5],[153,16],[154,7],[154,18],[154,20],[154,25],[154,40],[154,42],[154,34],[154,47],[157,3],[158,5],[158,32],[158,34],[158,39],[158,55],[158,57],[158,47],[158,62],[160,3],[160,32],[160,34],[160,39],[160,56],[160,58],[160,47],[160,63],[161,3],[161,17],[161,25],[161,37],[161,45],[161,57],[161,65],[161,78],[161,76],[168,5],[169,5],[170,5],[171,5],[172,5],[173,5],[176,5],[179,5],[191,5],[191,13],[194,5],[197,5],[197,16],[200,5],[203,5],[203,8],[204,7],[205,7],[207,5],[208,5],[209,5],[209,14],[210,7],[212,5],[212,8],[213,7],[224,5],[225,5],[226,5],[226,19],[227,5],[227,20],[227,18],[228,5],[231,5],[234,5],[246,5],[247,5],[248,5],[248,19],[249,5],[249,20],[249,18],[250,5],[253,5],[256,5],[0,0],[185,5],[186,5],[187,5],[188,5],[220,5],[221,5],[240,5],[241,5],[242,5],[243,5]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined, g6 = undefined, g7 = undefined, g8 = undefined, g9 = undefined, g10 = undefined, g11 = undefined, g12 = undefined, g13 = undefined, g14 = undefined, g15 = undefined;\n  function main() {\ntk(6, 0);\ng0 = new R0(\"#334155\", \"#4ade80\", \"#0f172a\", \"#1e293b\");\ntk(4, 1);\ng1 = H0(2, \"wwwwwwwwww\\nwsg.....gw\\nw.wwwww.ww\\nw.w...w..w\\nw.w.w.w.ww\\nw...w.wg.w\\nww.ww.ww.w\\nwg.....w.w\\nw.wwww.w.w\\nw.g....w.e\\nwwwwwwwwww\", g0);\ntk(4, 3);\ng2 = H0(4, \"wwwwwwwwww\\nwsg...w..w\\nw.ww.ww.gw\\nw....w...w\\nwwww.w.w.w\\nwg...w.g.w\\nw.w.w...ww\\nw.w.wwwg.w\\nw.w......w\\nw.wwwwww..\\nwwwwwwwwwe\", g0);\ntk(4, 5);\ng3 = H0(6, \"wwwwwwwwww\\nwsg.g.g..w\\nw.wwww.w.w\\nw.w..w...w\\nwgw.ww.gww\\nw..g.w..ww\\nww.w.w...w\\nw.wg.w.w.w\\nw..w...wg.\\nww.w.wgw..\\nwwwwwwwwwe\", g0);\ntk(5, 7);\ng4 = H0(8, \"bbb\\nbbb\\n.b.\", new R1(\"#60a5fa\"));\ntk(5, 9);\ng5 = H0(10, \"ooo\\nooo\\no.o\", new R2(\"#f87171\"));\ntk(2, 11);\ng6 = g1;\ntk(2, 12);\ng7 = 1;\ntk(2, 13);\ng8 = 0;\ntk(2, 14);\ng9 = 3;\ntk(2, 15);\ng10 = false;\ntk(4, 16);\ng11 = new R3(1, 1);\ntk(2, 17);\ng12 = 1;\ntk(2, 18);\ng13 = 1;\ntk(2, 19);\ng14 = H1(20);\ntk(2, 21);\ng15 = H1(22);\ntk(2, 22);\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    if (v === true || v === false) return v;\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function op_NEG(a, p) {\n    if (typeof a === 'number') return -a;\n    try { return O.NEG(a); } catch (e) { throw locate(e, p); }\n  }\n  function op_NOT(a, p) {\n    if (a === true) return false;\n    if (a === false) return true;\n    try { return O.NOT(a); } catch (e) { throw locate(e, p); }\n  }\n  function op_ADD(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a + b;\n    try { return O.ADD(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_SUB(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a - b;\n    try { return O.SUB(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_MUL(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a * b;\n    try { return O.MUL(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_DIV(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a / b;\n    try { return O.DIV(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_MOD(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a % b;\n    try { return O.MOD(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_LT(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a \u003c b;\n    try { return O.LT(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_LE(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a \u003c= b;\n    try { return O.LE(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_GT(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a > b;\n    try { return O.GT(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_GE(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a >= b;\n    try { return O.GE(a, b); } catch (e) { throw locate(e, p); }\n  }\n  const protoOf = Object.getPrototypeOf;\n  const RP = O.RECORD_PROTO;\n  const bindHost = (n) => (typeof host.bind === 'function' ? host.bind(n) : (...a) => host.call(n, a));\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp, l0, l1, l2, l3) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(8, 23);\nH2(23, g15, new R4(l0, l1, l2, l3));\ntk(2, 23);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4, l5, l6;\ntk(2, 24);\ng7 = l0;\ntk(4, 25);\nif (ck((l0 === 1), 26)) {\ntk(2, 27);\ng6 = g1;\n}\ntk(4, 28);\nif (ck((l0 === 2), 29)) {\ntk(2, 30);\ng6 = g2;\n}\ntk(4, 31);\nif (ck((l0 === 3), 32)) {\ntk(2, 33);\ng6 = g3;\n}\ntk(2, 34);\ng14 = H1(35);\ntk(2, 36);\ng15 = H1(37);\ntk(5, 38);\nl1 = H4(40, 0, H3(39, g6));\ntk(2, 38);\nl2 = 0;\ntk(5, 38);\nL1: while (ck(op_LT(l2, H5(38, l1), 38), 38)) {\nC1: {\ntk(4, 38);\nl3 = H6(38, l1, l2);\ntk(5, 38);\nl4 = H4(43, 0, H7(42, g6));\ntk(2, 38);\nl5 = 0;\ntk(5, 41);\nL2: while (ck(op_LT(l5, H5(41, l4), 41), 41)) {\nC2: {\ntk(4, 41);\nl6 = H6(41, l4, l5);\ntk(7, 41);\nif (ck((H8(45, g6, l6, l3) === \"#0f172a\"), 46)) {\ntk(7, 41);\nH2(47, g14, new R5(l6, l3, false));\n}\ntk(7, 41);\nif (ck((H8(49, g6, l6, l3) === \"#1e293b\"), 50)) {\ntk(2, 41);\ng12 = l6;\ntk(2, 41);\ng13 = l3;\n}\n}\ntk(4, 41);\nl5 = op_ADD(l5, 1, 41);\ntk(6, 41);\n}\n}\ntk(4, 38);\nl2 = op_ADD(l2, 1, 38);\ntk(6, 38);\n}\ntk(4, 53);\ng11 = new R3(g12, g13);\ntk(4, 54);\nif (ck((l0 === 1), 55)) {\ntk(6, 56);\nf0(56, 3, 3, 1, 0);\ntk(7, 57);\nf0(57, 4, 7, op_NEG(1, 58), 0);\n}\ntk(4, 59);\nif (ck((l0 === 2), 60)) {\ntk(6, 61);\nf0(61, 2, 3, 1, 0);\ntk(7, 62);\nf0(62, 6, 8, op_NEG(1, 63), 0);\ntk(6, 64);\nf0(64, 5, 6, 1, 0);\n}\ntk(4, 65);\nif (ck((l0 === 3), 66)) {\ntk(6, 67);\nf0(67, 3, 3, 1, 0);\ntk(6, 68);\nf0(68, 4, 8, 1, 0);\ntk(6, 69);\nf0(69, 5, 1, 1, 0);\n}\ntk(4, 70);\nH9(70, \"ghost\", 12);\ntk(4, 71);\nH9(71, \"safe\", 60);\ntk(2, 71);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 72);\nl0 = 0;\ntk(2, 73);\nl1 = g14;\ntk(2, 73);\nl2 = 0;\ntk(5, 73);\nL3: while (ck(op_LT(l2, H5(73, l1), 73), 73)) {\nC3: {\ntk(4, 73);\nl3 = H6(73, l1, l2);\ntk(4, 73);\nif (ck(op_NOT(G0(l3, 75), 75), 75)) {\ntk(4, 73);\nl0 = op_ADD(l0, 1, 77);\n}\n}\ntk(4, 73);\nl2 = op_ADD(l2, 1, 73);\ntk(6, 73);\n}\ntk(2, 78);\nreturn l0;\ntk(2, 79);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp, l0, l1) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l2, l3, l4, l5, l6;\ntk(5, 80);\nl2 = op_ADD(G1(g11, 81), l0, 82);\ntk(5, 83);\nl3 = op_ADD(G2(g11, 84), l1, 85);\ntk(8, 86);\nif (ck(op_NOT((H8(87, g6, l2, l3) === \"#334155\"), 88), 88)) {\ntk(3, 89);\nS0(g11, l2, 89);\ntk(3, 90);\nS1(g11, l3, 90);\ntk(2, 91);\nl4 = g14;\ntk(2, 91);\nl5 = 0;\ntk(5, 91);\nL4: while (ck(op_LT(l5, H5(91, l4), 91), 91)) {\nC4: {\ntk(4, 91);\nl6 = H6(91, l4, l5);\ntk(6, 91);\nif (ck((ck((ck(op_NOT(G0(l6, 93), 93), 93) ? (tk(5, 91), ck((G1(l6, 94) === l2), 95)) : false), 95) ? (tk(5, 91), ck((G2(l6, 96) === l3), 97)) : false), 97)) {\ntk(3, 91);\nS2(l6, true, 98);\ntk(4, 91);\ng8 = op_ADD(g8, 10, 100);\ntk(3, 91);\nH10(101, \"coin\");\n}\n}\ntk(4, 91);\nl5 = op_ADD(l5, 1, 91);\ntk(6, 91);\n}\ntk(5, 102);\nif (ck((ck((f2(103) === 0), 104) ? (tk(7, 102), ck((H8(105, g6, l2, l3) === \"#4ade80\"), 106)) : false), 106)) {\ntk(2, 107);\nf4(107);\n}\n}\ntk(2, 107);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f4(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\ntk(4, 108);\ng8 = op_ADD(g8, 50, 109);\ntk(3, 110);\nH10(110, \"win\");\ntk(4, 111);\nif (ck((g7 === 3), 112)) {\ntk(2, 113);\ng10 = true;\ntk(1, 111);\n} else {\ntk(5, 114);\nf1(114, op_ADD(g7, 1, 115));\n}\ntk(2, 114);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f5(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(2, 116);\nl0 = g15;\ntk(2, 116);\nl1 = 0;\ntk(5, 116);\nL5: while (ck(op_LT(l1, H5(116, l0), 116), 116)) {\nC5: {\ntk(4, 116);\nl2 = H6(116, l0, l1);\ntk(6, 116);\nl3 = op_ADD(G1(l2, 118), G3(l2, 119), 120);\ntk(6, 116);\nl4 = op_ADD(G2(l2, 122), G4(l2, 123), 124);\ntk(7, 116);\nif (ck((H8(126, g6, l3, l4) === \"#334155\"), 127)) {\ntk(6, 116);\nS3(l2, op_SUB(0, G3(l2, 129), 130), 128);\ntk(6, 116);\nS4(l2, op_SUB(0, G4(l2, 132), 133), 131);\ntk(1, 116);\n} else {\ntk(3, 116);\nS0(l2, l3, 134);\ntk(3, 116);\nS1(l2, l4, 135);\n}\n}\ntk(4, 116);\nl1 = op_ADD(l1, 1, 116);\ntk(6, 116);\n}\ntk(2, 116);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f6(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2;\ntk(2, 136);\nl0 = g15;\ntk(2, 136);\nl1 = 0;\ntk(5, 136);\nL6: while (ck(op_LT(l1, H5(136, l0), 136), 136)) {\nC6: {\ntk(4, 136);\nl2 = H6(136, l0, l1);\ntk(5, 136);\nif (ck((ck((ck(H11(138, \"safe\"), 138) ? (tk(6, 136), ck((G1(l2, 139) === G1(g11, 140)), 141)) : false), 141) ? (tk(6, 136), ck((G2(l2, 142) === G2(g11, 143)), 144)) : false), 144)) {\ntk(4, 136);\ng9 = op_SUB(g9, 1, 146);\ntk(4, 136);\ng11 = new R3(g12, g13);\ntk(4, 136);\nH9(148, \"safe\", 60);\ntk(3, 136);\nH10(149, \"hit\");\n}\n}\ntk(4, 136);\nl1 = op_ADD(l1, 1, 136);\ntk(6, 136);\n}\ntk(2, 136);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f7(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4, l5;\ntk(3, 150);\nH12(150, \"#0f172a\");\ntk(6, 151);\nH13(151, g6, 0, 40, 32);\ntk(2, 152);\nl0 = g14;\ntk(2, 152);\nl1 = 0;\ntk(5, 152);\nL7: while (ck(op_LT(l1, H5(152, l0), 152), 152)) {\nC7: {\ntk(4, 152);\nl2 = H6(152, l0, l1);\ntk(4, 152);\nif (ck(op_NOT(G0(l2, 154), 154), 154)) {\ntk(18, 152);\nH14(155, op_ADD(op_MUL(G1(l2, 156), 32, 157), 16, 158), op_ADD(op_ADD(40, op_MUL(G2(l2, 159), 32, 160), 161), 16, 162), 6, \"#fde047\");\n}\n}\ntk(4, 152);\nl1 = op_ADD(l1, 1, 152);\ntk(6, 152);\n}\ntk(2, 163);\nl3 = g15;\ntk(2, 163);\nl4 = 0;\ntk(5, 163);\nL8: while (ck(op_LT(l4, H5(163, l3), 163), 163)) {\nC8: {\ntk(4, 163);\nl5 = H6(163, l3, l4);\ntk(18, 163);\nH13(164, g5, op_ADD(op_MUL(G1(l5, 165), 32, 166), 4, 167), op_ADD(op_ADD(40, op_MUL(G2(l5, 168), 32, 169), 170), 4, 171), 8);\n}\ntk(4, 163);\nl4 = op_ADD(l4, 1, 163);\ntk(6, 163);\n}\ntk(18, 172);\nH13(172, g4, op_ADD(op_MUL(G1(g11, 173), 32, 174), 4, 175), op_ADD(op_ADD(40, op_MUL(G2(g11, 176), 32, 177), 178), 4, 179), 8);\ntk(20, 180);\nH15(180, op_ADD(op_ADD(op_ADD(op_ADD(op_ADD(op_ADD(op_ADD(\"Level \", g7, 181), \" Score \", 182), g8, 183), \" Lives \", 184), g9, 185), \" Gems \", 186), f2(187), 188), 8, 26, \"white\");\ntk(2, 180);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(3, 189);\nH12(189, \"#0f172a\");\ntk(6, 190);\nH15(190, \"Maze Runner\", 100, 130, \"white\");\ntk(6, 191);\nH15(191, \"Arrow keys or touch to move\", 40, 170, \"white\");\ntk(6, 192);\nH15(192, \"Collect every gem, then exit\", 40, 195, \"white\");\ntk(6, 193);\nH15(193, \"Ghosts take one life each\", 50, 220, \"white\");\ntk(6, 194);\nH15(194, \"Enter or touch to start\", 50, 260, \"white\");\ntk(2, 194);\nreturn undefined;\n}\nfunction h1() {\ntk(1, 195);\npending = 1;\ntk(2, 195);\nreturn undefined;\n}\nfunction h2() {\ntk(1, 196);\npending = 1;\ntk(2, 196);\nreturn undefined;\n}\nfunction h3() {\ntk(5, 197);\nf3(197, op_NEG(1, 198), 0);\ntk(2, 197);\nreturn undefined;\n}\nfunction h4() {\ntk(4, 199);\nf3(199, 1, 0);\ntk(2, 199);\nreturn undefined;\n}\nfunction h5() {\ntk(5, 200);\nf3(200, 0, op_NEG(1, 201));\ntk(2, 200);\nreturn undefined;\n}\nfunction h6() {\ntk(4, 202);\nf3(202, 0, 1);\ntk(2, 202);\nreturn undefined;\n}\nfunction h7() {\ntk(3, 203);\nif (ck(H11(204, \"ghost\"), 204)) {\ntk(2, 205);\nf5(205);\ntk(4, 206);\nH9(206, \"ghost\", 12);\n}\ntk(2, 207);\nf6(207);\ntk(2, 208);\nf7(208);\ntk(4, 209);\nif (ck(op_LE(g9, 0, 210), 210)) {\ntk(1, 211);\npending = 3;\n}\ntk(2, 212);\nif (ck(g10, 213)) {\ntk(1, 214);\npending = 2;\n}\ntk(2, 214);\nreturn undefined;\n}\nfunction h8() {\ntk(3, 215);\nH12(215, \"#0f172a\");\ntk(6, 216);\nH15(216, \"All 3 mazes clear\", 80, 150, \"white\");\ntk(8, 217);\nH15(217, op_ADD(\"Score \", g8, 218), 100, 180, \"white\");\ntk(8, 219);\nH15(219, op_ADD(\"Best \", H16(220), 221), 100, 200, \"white\");\ntk(6, 222);\nH15(222, \"Enter or touch to play again\", 30, 240, \"white\");\ntk(2, 222);\nreturn undefined;\n}\nfunction h9() {\ntk(1, 223);\npending = 1;\ntk(2, 223);\nreturn undefined;\n}\nfunction h10() {\ntk(1, 224);\npending = 1;\ntk(2, 224);\nreturn undefined;\n}\nfunction h11() {\ntk(3, 225);\nH12(225, \"#0f172a\");\ntk(6, 226);\nH15(226, \"Game over\", 100, 150, \"white\");\ntk(8, 227);\nH15(227, op_ADD(\"Score \", g8, 228), 100, 180, \"white\");\ntk(8, 229);\nH15(229, op_ADD(\"Best \", H16(230), 231), 100, 200, \"white\");\ntk(6, 232);\nH15(232, \"Enter or touch to play again\", 30, 240, \"white\");\ntk(2, 232);\nreturn undefined;\n}\nfunction h12() {\ntk(1, 233);\npending = 1;\ntk(2, 233);\nreturn undefined;\n}\nfunction h13() {\ntk(1, 234);\npending = 1;\ntk(2, 234);\nreturn undefined;\n}\nfunction e0() {\n\ntk(2, 235);\nreturn undefined;\n}\nfunction e1() {\ntk(2, 236);\ng8 = 0;\ntk(2, 237);\ng9 = 3;\ntk(2, 238);\ng10 = false;\ntk(3, 239);\nf1(239, 1);\ntk(2, 239);\nreturn undefined;\n}\nfunction e2() {\ntk(3, 240);\nH17(240, g8);\ntk(3, 241);\nH10(241, \"win\");\ntk(2, 241);\nreturn undefined;\n}\nfunction e3() {\ntk(3, 242);\nH17(242, g8);\ntk(3, 243);\nH18(243, g8);\ntk(3, 244);\nH10(244, \"over\");\ntk(3, 245);\nH19(245, 6);\ntk(2, 245);\nreturn undefined;\n}\n  function R0(v0, v1, v2, v3) {\n    this[\"w\"] = v0;\n    this[\"e\"] = v1;\n    this[\"g\"] = v2;\n    this[\"s\"] = v3;\n  }\n  R0.prototype = RP;\n  function R1(v0) {\n    this[\"b\"] = v0;\n  }\n  R1.prototype = RP;\n  function R2(v0) {\n    this[\"o\"] = v0;\n  }\n  R2.prototype = RP;\n  function R3(v0, v1) {\n    this[\"c\"] = v0;\n    this[\"r\"] = v1;\n  }\n  R3.prototype = RP;\n  function R4(v0, v1, v2, v3) {\n    this[\"c\"] = v0;\n    this[\"r\"] = v1;\n    this[\"dc\"] = v2;\n    this[\"dr\"] = v3;\n  }\n  R4.prototype = RP;\n  function R5(v0, v1, v2) {\n    this[\"c\"] = v0;\n    this[\"r\"] = v1;\n    this[\"got\"] = v2;\n  }\n  R5.prototype = RP;\n  function G0(o, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP) {\n      const v = o[\"got\"];\n      if (v !== undefined) return v;\n    }\n    try { return getField(o, \"got\"); } catch (e) { throw locate(e, p); }\n  }\n  function G1(o, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP) {\n      const v = o[\"c\"];\n      if (v !== undefined) return v;\n    }\n    try { return getField(o, \"c\"); } catch (e) { throw locate(e, p); }\n  }\n  function G2(o, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP) {\n      const v = o[\"r\"];\n      if (v !== undefined) return v;\n    }\n    try { return getField(o, \"r\"); } catch (e) { throw locate(e, p); }\n  }\n  function G3(o, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP) {\n      const v = o[\"dc\"];\n      if (v !== undefined) return v;\n    }\n    try { return getField(o, \"dc\"); } catch (e) { throw locate(e, p); }\n  }\n  function G4(o, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP) {\n      const v = o[\"dr\"];\n      if (v !== undefined) return v;\n    }\n    try { return getField(o, \"dr\"); } catch (e) { throw locate(e, p); }\n  }\n  function S0(o, v, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP && o[\"c\"] !== undefined) {\n      o[\"c\"] = v;\n      return;\n    }\n    try { setField(o, \"c\", v); } catch (e) { throw locate(e, p); }\n  }\n  function S1(o, v, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP && o[\"r\"] !== undefined) {\n      o[\"r\"] = v;\n      return;\n    }\n    try { setField(o, \"r\", v); } catch (e) { throw locate(e, p); }\n  }\n  function S2(o, v, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP && o[\"got\"] !== undefined) {\n      o[\"got\"] = v;\n      return;\n    }\n    try { setField(o, \"got\", v); } catch (e) { throw locate(e, p); }\n  }\n  function S3(o, v, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP && o[\"dc\"] !== undefined) {\n      o[\"dc\"] = v;\n      return;\n    }\n    try { setField(o, \"dc\", v); } catch (e) { throw locate(e, p); }\n  }\n  function S4(o, v, p) {\n    if (o !== null && typeof o === 'object' && protoOf(o) === RP && o[\"dr\"] !== undefined) {\n      o[\"dr\"] = v;\n      return;\n    }\n    try { setField(o, \"dr\", v); } catch (e) { throw locate(e, p); }\n  }\n  const B0 = bindHost(\"sprite\");\n  function H0(p, a0, a1) {\n    try { return B0(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B1 = bindHost(\"newList\");\n  function H1(p) {\n    try { return B1(); } catch (e) { throw locate(e, p); }\n  }\n  const B2 = bindHost(\"push\");\n  function H2(p, a0, a1) {\n    try { return B2(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B3 = bindHost(\"spriteHeight\");\n  function H3(p, a0) {\n    try { return B3(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B4 = bindHost(\"range\");\n  function H4(p, a0, a1) {\n    try { return B4(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B5 = bindHost(\"_loopSize\");\n  function H5(p, a0) {\n    try { return B5(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B6 = bindHost(\"at\");\n  function H6(p, a0, a1) {\n    try { return B6(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B7 = bindHost(\"spriteWidth\");\n  function H7(p, a0) {\n    try { return B7(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B8 = bindHost(\"tileAt\");\n  function H8(p, a0, a1, a2) {\n    try { return B8(a0, a1, a2); } catch (e) { throw locate(e, p); }\n  }\n  const B9 = bindHost(\"timerSet\");\n  function H9(p, a0, a1) {\n    try { return B9(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B10 = bindHost(\"sound\");\n  function H10(p, a0) {\n    try { return B10(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B11 = bindHost(\"timerDone\");\n  function H11(p, a0) {\n    try { return B11(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B12 = bindHost(\"clear\");\n  function H12(p, a0) {\n    try { return B12(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B13 = bindHost(\"drawSprite\");\n  function H13(p, a0, a1, a2, a3) {\n    try { return B13(a0, a1, a2, a3); } catch (e) { throw locate(e, p); }\n  }\n  const B14 = bindHost(\"circle\");\n  function H14(p, a0, a1, a2, a3) {\n    try { return B14(a0, a1, a2, a3); } catch (e) { throw locate(e, p); }\n  }\n  const B15 = bindHost(\"text\");\n  function H15(p, a0, a1, a2, a3) {\n    try { return B15(a0, a1, a2, a3); } catch (e) { throw locate(e, p); }\n  }\n  const B16 = bindHost(\"bestScore\");\n  function H16(p) {\n    try { return B16(); } catch (e) { throw locate(e, p); }\n  }\n  const B17 = bindHost(\"saveBest\");\n  function H17(p, a0) {\n    try { return B17(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B18 = bindHost(\"reportGameOver\");\n  function H18(p, a0) {\n    try { return B18(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B19 = bindHost(\"shake\");\n  function H19(p, a0) {\n    try { return B19(a0); } catch (e) { throw locate(e, p); }\n  }\n  const HANDLERS = [{ kind: \"frame\", key: null, scene: 0, run: h0 }, { kind: \"key\", key: \"Enter\", scene: 0, run: h1 }, { kind: \"touch\", key: null, scene: 0, run: h2 }, { kind: \"key\", key: \"ArrowLeft\", scene: 1, run: h3 }, { kind: \"key\", key: \"ArrowRight\", scene: 1, run: h4 }, { kind: \"key\", key: \"ArrowUp\", scene: 1, run: h5 }, { kind: \"key\", key: \"ArrowDown\", scene: 1, run: h6 }, { kind: \"frame\", key: null, scene: 1, run: h7 }, { kind: \"frame\", key: null, scene: 2, run: h8 }, { kind: \"key\", key: \"Enter\", scene: 2, run: h9 }, { kind: \"touch\", key: null, scene: 2, run: h10 }, { kind: \"frame\", key: null, scene: 3, run: h11 }, { kind: \"key\", key: \"Enter\", scene: 3, run: h12 }, { kind: \"touch\", key: null, scene: 3, run: h13 }];\n  const ENTERS = [e0, e1, e2, e3];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14, g15]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
 
   const { O, getField, setField } = M_ops_js;
   const { MgError } = M_errors_js;

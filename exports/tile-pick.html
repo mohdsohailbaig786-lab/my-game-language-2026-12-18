@@ -123,9 +123,21 @@ const fail = (message) => {
   throw new MgError(message);
 };
 
-// A record is a plain object with no prototype, made by { name: value }. Lists are arrays.
+// A record is a plain object made by { name: value }. Its prototype is one shared empty object that
+// itself has no prototype, so a record has no hidden fields like "toString". (A record with no
+// prototype at all counts too.) Lists are arrays. Records made with this shared prototype keep fast
+// property access in the engine, which a prototype-less object does not.
+const RECORD_PROTO = Object.create(null);
+const protoOf = Object.getPrototypeOf;
+
+function newRecord() {
+  return Object.create(RECORD_PROTO);
+}
+
 function isRecord(v) {
-  return v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === null;
+  if (v === null || typeof v !== 'object') return false;
+  const p = protoOf(v);
+  return p === RECORD_PROTO || p === null;
 }
 
 function show(v) {
@@ -160,12 +172,23 @@ function checkField(r, name) {
   throw new MgError({ en: `This record has no field "${name}". ${list}`, ur: `Is record mein field "${name}" nahi hai. ${listUr}` }, { hint: suggest(name, names) });
 }
 
+// The quick path: a real record that has the field with a value. Everything else (a missing field,
+// a field that holds "nothing", something that is not a record) goes to checkField, which has the
+// friendly errors.
 function getField(r, name) {
+  if (r !== null && typeof r === 'object' && protoOf(r) === RECORD_PROTO) {
+    const v = r[name];
+    if (v !== undefined) return v;
+  }
   checkField(r, name);
   return r[name];
 }
 
 function setField(r, name, v) {
+  if (r !== null && typeof r === 'object' && protoOf(r) === RECORD_PROTO && r[name] !== undefined) {
+    r[name] = v;
+    return;
+  }
   checkField(r, name);
   r[name] = v;
 }
@@ -192,22 +215,26 @@ function add(a, b) {
 }
 
 function sub(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
   needNumbers(a, b, '-');
   return a - b;
 }
 
 function mul(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a * b;
   needNumbers(a, b, '*');
   return a * b;
 }
 
 function div(a, b) {
+  if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a / b;
   needNumbers(a, b, '/');
   if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a / b;
 }
 
 function mod(a, b) {
+  if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a % b;
   needNumbers(a, b, '%');
   if (b === 0) fail({ en: 'Cannot divide by zero', ur: 'Zero se divide nahi ho sakta' });
   return a % b;
@@ -236,27 +263,32 @@ function needOrdered(a, b, op) {
 }
 
 function lt(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a < b;
   needOrdered(a, b, '<');
   return a < b;
 }
 
 function le(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a <= b;
   needOrdered(a, b, '<=');
   return a <= b;
 }
 
 function gt(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a > b;
   needOrdered(a, b, '>');
   return a > b;
 }
 
 function ge(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return a >= b;
   needOrdered(a, b, '>=');
   return a >= b;
 }
 
 // Operator name (used by bytecode and by the JS backend) -> function.
 const O = {
+  RECORD_PROTO,
   CHK: chk, NEG: neg, NOT: not,
   ADD: add, SUB: sub, MUL: mul, DIV: div, MOD: mod,
   EQ: eq, NE: ne, LT: lt, LE: le, GT: gt, GE: ge,
@@ -268,7 +300,7 @@ const OP_OF = {
   '==': 'EQ', '!=': 'NE', '<': 'LT', '<=': 'LE', '>': 'GT', '>=': 'GE',
 };
 
-return { isRecord, show, showUr, getField, setField, chk, add, sub, mul, div, mod, neg, not, eq, ne, lt, le, gt, ge, O, OP_OF };
+return { RECORD_PROTO, newRecord, isRecord, show, showUr, getField, setField, chk, add, sub, mul, div, mod, neg, not, eq, ne, lt, le, gt, ge, O, OP_OF };
 })();
 const M_sprites_js = (function () {
 const { MgError } = M_errors_js;
@@ -632,6 +664,11 @@ function checkArg(name, kind, v, i) {
   }
 }
 
+// True when the value is the kind the function wants. A wrong one goes to checkArg for the message.
+function okKind(kind, v) {
+  return kind === 'a' || (kind === 'n' ? typeof v === 'number' : kind === 's' ? typeof v === 'string' : Array.isArray(v));
+}
+
 function fmt(v) {
   if (Array.isArray(v)) return `[${v.map(fmt).join(', ')}]`;
   if (v === undefined) return 'nothing';
@@ -832,6 +869,7 @@ class Game {
     this.audio = null;
     this.muted = muted; // when true, beep() and sound() stay quiet (the game logic is the same)
     this.bestMem = 0;
+    this.bound = new Map(); // name -> the checked function, made once by bind()
     this.keys = new Set();
     // Keys that count as held during the current step: held now, or pressed since the last step.
     this.frameKeys = new Set();
@@ -907,11 +945,18 @@ class Game {
     if (scale < 1) throw new MgError({ en: `"${name}" needs a scale of 1 or more`, ur: `"${name}" ko scale 1 ya usse zyada chahiye` });
     if (!this.ctx) return;
     const o = this.offset();
-    cells.forEach((row, r) => row.forEach((color, c) => {
-      if (color === null) return;
-      this.ctx.fillStyle = color;
-      this.ctx.fillRect(x + o + c * scale, y + o + r * scale, scale, scale);
-    }));
+    const ctx = this.ctx;
+    const x0 = x + o;
+    const y0 = y + o;
+    for (let r = 0; r < cells.length; r++) {
+      const row = cells[r];
+      for (let c = 0; c < row.length; c++) {
+        const color = row[c];
+        if (color === null) continue;
+        ctx.fillStyle = color;
+        ctx.fillRect(x0 + c * scale, y0 + r * scale, scale, scale);
+      }
+    }
   }
 
   attach(vm) {
@@ -941,13 +986,18 @@ class Game {
   // Moves every dot one frame and drops the ones whose life is over.
   stepParticles() {
     if (this.particles.length === 0) return;
-    for (const p of this.particles) {
+    // The live dots are packed to the front of the same list, so no new list is made each frame.
+    const list = this.particles;
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
       p.x += p.vx;
       p.y += p.vy;
       p.vy += 0.08;
       p.life -= 1;
+      if (p.life > 0) list[n++] = p;
     }
-    this.particles = this.particles.filter((p) => p.life > 0);
+    list.length = n;
   }
 
   // Draws the dots on top of the frame. With reduced motion they are still counted and moved
@@ -979,11 +1029,58 @@ class Game {
     return end === undefined ? 0 : Math.max(0, end - this.frames);
   }
 
-  call(name, args) {
+  // The checked version of one game function, made once. The checks and the messages are the
+  // same as in call(); the VM and the JavaScript backend keep these and call them directly.
+  bind(name) {
+    const have = this.bound.get(name);
+    if (have !== undefined) return have;
     const def = TABLE.get(name);
-    if (!def) throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
-    [...def.sig].forEach((kind, i) => checkArg(name, kind, args[i], i));
-    return def.fn(this, ...args);
+    let f;
+    if (!def) {
+      f = () => {
+        throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
+      };
+    } else {
+      const g = this;
+      const fn = def.fn;
+      const kinds = def.sig.split('');
+      const n = kinds.length;
+      const [k0, k1, k2] = kinds;
+      if (n === 0) {
+        f = () => fn(g);
+      } else if (n === 1) {
+        f = (a) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          return fn(g, a);
+        };
+      } else if (n === 2) {
+        f = (a, b) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          if (!okKind(k1, b)) checkArg(name, k1, b, 1);
+          return fn(g, a, b);
+        };
+      } else if (n === 3) {
+        f = (a, b, c) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          if (!okKind(k1, b)) checkArg(name, k1, b, 1);
+          if (!okKind(k2, c)) checkArg(name, k2, c, 2);
+          return fn(g, a, b, c);
+        };
+      } else {
+        f = function (a, b, c, d, e, h, i, j) {
+          for (let x = 0; x < n; x++) {
+            if (!okKind(kinds[x], arguments[x])) checkArg(name, kinds[x], arguments[x], x);
+          }
+          return fn(g, a, b, c, d, e, h, i, j);
+        };
+      }
+    }
+    this.bound.set(name, f);
+    return f;
+  }
+
+  call(name, args) {
+    return this.bind(name)(...args);
   }
 
   print(line) {
@@ -1119,15 +1216,21 @@ class Game {
   // One fixed step. Input that arrived since the last step is handled first.
   tick() {
     // A quick tap (press and release between two steps) still counts as held for one step.
-    const held = new Set([...this.keys, ...this.pendingKeys]);
+    const pending = this.pendingKeys;
+    let held;
+    if (pending.length === 0) {
+      held = this.keys;
+    } else {
+      held = new Set(this.keys);
+      for (const k of pending) held.add(k);
+    }
     this.frameKeys = held;
-    const entry = {
-      keys: this.pendingKeys,
-      touches: this.pendingTouches,
-      held: [...held],
-      pointer: { ...this.pointer },
-    };
-    this.pendingKeys = [];
+    const touches = this.pendingTouches;
+    // The input is only copied into a record when a recording is running.
+    const entry = this.recording
+      ? { keys: pending, touches, held: [...held], pointer: { ...this.pointer } }
+      : { keys: pending, touches };
+    if (pending.length !== 0 || this.recording) this.pendingKeys = [];
     this.pendingTouches = 0;
     if (this.recording) this.recording.push(entry);
     this.advance(entry);
@@ -1407,7 +1510,7 @@ function mountControls(doc, root, handlers) {
 
 return { BUTTONS, MIN_TOUCH_PX, PREF_MUTED, readFlag, writeFlag, canvasPoint, PointerTracker, mountControls };
 })();
-const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"tiles\",\"wanted\",\"row\",\"cursor\",\"mistakes\",\"finished\"];\nconst SCENE_NAMES = [];\nconst SHAPES = [];\nconst POS = [[6,1],[6,13],[7,1],[7,14],[8,1],[8,11],[9,1],[10,1],[11,1],[15,3],[15,11],[16,3],[17,3],[17,11],[18,5],[18,17],[19,5],[19,11],[21,3],[21,12],[22,3],[23,5],[25,3],[26,3],[26,9],[27,3],[28,3],[29,3],[34,3],[35,3],[36,5],[36,10],[37,7],[39,5],[39,19],[41,3],[46,3],[46,10],[47,5],[47,13],[48,5],[48,24],[48,13],[48,10],[49,7],[49,27],[51,5],[52,5],[52,8],[52,20],[53,7],[54,7],[54,18],[55,7],[56,12],[56,25],[56,22],[57,7],[57,16],[57,28],[63,3],[64,3],[65,3],[66,3],[67,5],[67,10],[68,7],[68,14],[70,5],[71,5],[71,13],[71,20],[72,5],[72,11],[73,5],[73,11],[75,3],[75,23],[75,21],[76,3],[76,20],[76,31],[76,58],[76,56],[76,68],[76,46],[76,44],[76,73],[77,3],[77,31],[77,29],[78,3],[78,6],[79,5],[79,24],[79,19],[79,36],[84,3],[88,3],[88,13],[89,5],[89,21],[94,3],[94,15],[94,27],[94,13],[95,5],[95,21],[100,3],[104,3],[104,6],[105,5],[110,3],[110,6],[111,5],[113,5],[118,3]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined;\n  function main() {\ntk(2, 0);\ng0 = hc(\"newList\", [], 1);\ntk(2, 2);\ng1 = hc(\"newList\", [], 3);\ntk(2, 4);\ng2 = hc(\"newList\", [], 5);\ntk(2, 6);\ng3 = 0;\ntk(2, 7);\ng4 = 0;\ntk(2, 8);\ng5 = false;\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function un(fn, a, p) {\n    try { return fn(a); } catch (e) { throw locate(e, p); }\n  }\n  function bin(fn, a, b, p) {\n    try { return fn(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function gf(o, name, p) {\n    try { return getField(o, name); } catch (e) { throw locate(e, p); }\n  }\n  function sf(o, name, v, p) {\n    try { setField(o, name, v); } catch (e) { throw locate(e, p); }\n  }\n  function hc(name, args, p) {\n    try { return host.call(name, args); } catch (e) { throw locate(e, p); }\n  }\n  function mk(shape, vals) {\n    const r = Object.create(null);\n    const names = SHAPES[shape];\n    for (let i = 0; i \u003c names.length; i++) r[names[i]] = vals[i];\n    return r;\n  }\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 9);\ng0 = hc(\"newList\", [], 10);\ntk(2, 11);\nl0 = 0;\nL1: while (ck(bin(O.LT, l0, 6, 13), 13)) {\nC1: {\ntk(5, 12);\ntk(6, 14);\nhc(\"push\", [g0, hc(\"randInt\", [1, 9], 15)], 14);\ntk(4, 16);\nl0 = bin(O.ADD, l0, 1, 17);\n}\n\n}\ntk(2, 18);\ng1 = hc(\"newList\", [], 19);\ntk(2, 20);\nl1 = g0;\ntk(2, 20);\nl2 = 0;\nL2: while (ck(bin(O.LT, l2, hc(\"_loopSize\", [l1], 20), 20), 20)) {\nC2: {\ntk(6, 20);\ntk(4, 20);\nl3 = hc(\"at\", [l1, l2], 20);\ntk(4, 21);\nhc(\"push\", [g1, l3], 21);\n}\ntk(4, 20);\nl2 = bin(O.ADD, l2, 1, 20);\n}\ntk(3, 22);\nhc(\"sort\", [g1], 22);\ntk(2, 23);\ng2 = hc(\"newList\", [], 24);\ntk(2, 25);\ng3 = 0;\ntk(2, 26);\ng4 = 0;\ntk(2, 27);\ng5 = false;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4;\ntk(2, 28);\nl1 = 0;\ntk(2, 29);\nl2 = g0;\ntk(2, 29);\nl3 = 0;\nL3: while (ck(bin(O.LT, l3, hc(\"_loopSize\", [l2], 29), 29), 29)) {\nC3: {\ntk(6, 29);\ntk(4, 29);\nl4 = hc(\"at\", [l2, l3], 29);\ntk(4, 30);\nif (ck(bin(O.GT, l4, l0, 31), 31)) {\ntk(1, 32);\nbreak C3;\n}\ntk(4, 33);\nl1 = bin(O.ADD, l1, 1, 34);\n}\ntk(4, 29);\nl3 = bin(O.ADD, l3, 1, 29);\n}\ntk(2, 35);\nreturn l1;\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0;\ntk(3, 36);\nif (ck(un(O.NOT, g5, 37), 37)) {\ntk(4, 38);\nl0 = hc(\"removeAt\", [g0, g3], 39);\ntk(7, 40);\nif (ck(bin(O.NE, l0, hc(\"at\", [g1, hc(\"size\", [g2], 41)], 42), 43), 43)) {\ntk(4, 44);\ng4 = bin(O.ADD, g4, 1, 45);\n}\ntk(4, 46);\nhc(\"push\", [g2, l0], 46);\ntk(5, 47);\nif (ck(bin(O.EQ, hc(\"size\", [g0], 48), 0, 49), 49)) {\ntk(2, 50);\ng5 = true;\ntk(5, 51);\nhc(\"saveBest\", [bin(O.SUB, 6, g4, 52)], 51);\ntk(3, 53);\nhc(\"sound\", [\"win\"], 53);\n} else {\ntk(5, 54);\nif (ck(bin(O.GE, g3, hc(\"size\", [g0], 55), 56), 56)) {\ntk(5, 57);\ng3 = bin(O.SUB, hc(\"size\", [g0], 58), 1, 59);\n}\n}\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(3, 60);\nhc(\"clear\", [\"#0f172a\"], 60);\ntk(2, 61);\nl0 = 20;\ntk(2, 62);\nl1 = 0;\ntk(2, 63);\nl2 = g0;\ntk(2, 63);\nl3 = 0;\nL4: while (ck(bin(O.LT, l3, hc(\"_loopSize\", [l2], 63), 63), 63)) {\nC4: {\ntk(6, 63);\ntk(4, 63);\nl4 = hc(\"at\", [l2, l3], 63);\ntk(4, 64);\nif (ck(bin(O.EQ, l1, g3, 65), 65)) {\ntk(9, 66);\nhc(\"rect\", [bin(O.SUB, l0, 4, 67), 170, 52, 52, \"#facc15\"], 66);\n}\ntk(7, 68);\nhc(\"rect\", [l0, 180, 44, 44, \"#38bdf8\"], 68);\ntk(10, 69);\nhc(\"text\", [bin(O.ADD, \"\", l4, 70), bin(O.ADD, l0, 14, 71), 208, \"#0f172a\"], 69);\ntk(4, 72);\nl0 = bin(O.ADD, l0, 52, 73);\ntk(4, 74);\nl1 = bin(O.ADD, l1, 1, 75);\n}\ntk(4, 63);\nl3 = bin(O.ADD, l3, 1, 63);\n}\ntk(10, 76);\nhc(\"text\", [bin(O.ADD, \"Your row: \", hc(\"join\", [g2, \" \"], 77), 78), 12, 60, \"white\"], 76);\ntk(20, 79);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, bin(O.ADD, bin(O.ADD, \"Mistakes \", g4, 80), \"   Done \", 81), hc(\"round\", [bin(O.DIV, bin(O.MUL, 100, hc(\"size\", [g2], 82), 83), 6, 84)], 85), 86), \" percent\", 87), 12, 90, \"white\"], 79);\ntk(9, 88);\nhc(\"text\", [bin(O.ADD, \"Small tiles left: \", f1(89, 4), 90), 12, 120, \"white\"], 88);\ntk(2, 91);\nif (ck(g5, 92)) {\ntk(12, 93);\nhc(\"text\", [bin(O.ADD, bin(O.ADD, \"Score \", bin(O.SUB, 6, g4, 94), 95), \"/6. Tap to play again\", 96), 10, 280, \"white\"], 93);\n}\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(2, 97);\nf0(97);\nreturn undefined;\n}\nfunction h1() {\ntk(4, 98);\nif (ck(bin(O.GT, g3, 0, 99), 99)) {\ntk(4, 100);\ng3 = bin(O.SUB, g3, 1, 101);\n}\nreturn undefined;\n}\nfunction h2() {\ntk(7, 102);\nif (ck(bin(O.LT, g3, bin(O.SUB, hc(\"size\", [g0], 103), 1, 104), 105), 105)) {\ntk(4, 106);\ng3 = bin(O.ADD, g3, 1, 107);\n}\nreturn undefined;\n}\nfunction h3() {\ntk(2, 108);\nf2(108);\nreturn undefined;\n}\nfunction h4() {\ntk(2, 109);\nif (ck(g5, 110)) {\ntk(2, 111);\nf0(111);\n}\nreturn undefined;\n}\nfunction h5() {\ntk(2, 112);\nif (ck(g5, 113)) {\ntk(2, 114);\nf0(114);\n} else {\ntk(2, 115);\nf2(115);\n}\nreturn undefined;\n}\nfunction h6() {\ntk(2, 116);\nf3(116);\nreturn undefined;\n}\n\n  const HANDLERS = [{ kind: \"start\", key: null, scene: null, run: h0 }, { kind: \"key\", key: \"ArrowLeft\", scene: null, run: h1 }, { kind: \"key\", key: \"ArrowRight\", scene: null, run: h2 }, { kind: \"key\", key: \"Space\", scene: null, run: h3 }, { kind: \"key\", key: \"Enter\", scene: null, run: h4 }, { kind: \"touch\", key: null, scene: null, run: h5 }, { kind: \"frame\", key: null, scene: null, run: h6 }];\n  const ENTERS = [];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
+const PROGRAM = "// Mirza program compiled to JavaScript. Generated code: do not edit by hand.\nconst DIALECT = \"en\";\nconst GLOBAL_NAMES = [\"tiles\",\"wanted\",\"row\",\"cursor\",\"mistakes\",\"finished\"];\nconst SCENE_NAMES = [];\nconst SHAPES = [];\nconst POS = [[6,1],[6,13],[7,1],[7,14],[8,1],[8,11],[9,1],[10,1],[11,1],[11,16],[15,3],[15,11],[16,3],[17,3],[17,11],[18,5],[18,17],[19,5],[19,11],[21,3],[21,12],[22,3],[23,5],[25,3],[26,3],[26,9],[27,3],[28,3],[29,3],[29,14],[34,3],[35,3],[36,5],[36,10],[37,7],[39,5],[39,19],[41,3],[41,10],[46,3],[46,10],[47,5],[47,13],[48,5],[48,24],[48,13],[48,10],[49,7],[49,27],[51,5],[52,5],[52,8],[52,20],[53,7],[54,7],[54,18],[55,7],[56,12],[56,25],[56,22],[57,7],[57,16],[57,28],[63,3],[64,3],[65,3],[66,3],[67,5],[67,10],[68,7],[68,14],[70,5],[71,5],[71,13],[71,20],[72,5],[72,11],[73,5],[73,11],[75,3],[75,23],[75,21],[76,3],[76,20],[76,31],[76,58],[76,56],[76,68],[76,46],[76,44],[76,73],[77,3],[77,31],[77,29],[78,3],[78,6],[79,5],[79,24],[79,19],[79,36],[84,3],[88,3],[88,13],[89,5],[89,21],[94,3],[94,15],[94,27],[94,13],[95,5],[95,21],[100,3],[104,3],[104,6],[105,5],[110,3],[110,6],[111,5],[113,5],[118,3]];\nconst MAX_STEPS = 200000;\nconst MAX_DEPTH = 200;\n\nfunction build(deps, host) {\n  const { O, getField, setField, MgError } = deps;\n  let budget = 0;\n  let depth = 1;\n  let scene = -1;\n  let pending = null;\n  let g0 = undefined, g1 = undefined, g2 = undefined, g3 = undefined, g4 = undefined, g5 = undefined;\n  function main() {\ntk(2, 0);\ng0 = H0(1);\ntk(2, 2);\ng1 = H0(3);\ntk(2, 4);\ng2 = H0(5);\ntk(2, 6);\ng3 = 0;\ntk(2, 7);\ng4 = 0;\ntk(2, 8);\ng5 = false;\ntk(2, 9);\nreturn undefined;\n  }\n\n  function locate(e, p) {\n    if (e instanceof MgError) {\n      if (!e.lang) e.lang = DIALECT;\n      if (!e.line) {\n        e.line = POS[p][0];\n        e.col = POS[p][1];\n      }\n    }\n    return e;\n  }\n  function stepsError() {\n    return new MgError({ en: 'This step runs too long in one go. Check that every while loop can end', ur: 'Ek step bahut lamba chal gaya. Check karein ki har while loop khatam ho sakta hai' });\n  }\n  function deepError() {\n    return new MgError({ en: 'Too many functions are called inside each other. Check for a fn that calls itself forever', ur: 'Functions ek doosre ke andar bahut gehraai tak ja rahe hain. Check karein ki koi kaam khud ko bar bar call na kare' });\n  }\n  function hopsError() {\n    return new MgError({ en: 'The screens keep switching to each other. Check that a \"switch\" is not run again and again', ur: 'Manzarein bar bar ek doosre par badal rahi hain. Check karein ki \"badlo\" bar bar na chal raha ho' });\n  }\n  function tk(n, p) {\n    budget -= n;\n    if (budget \u003c 0) throw locate(stepsError(), p);\n  }\n  function ck(v, p) {\n    if (v === true || v === false) return v;\n    try { return O.CHK(v); } catch (e) { throw locate(e, p); }\n  }\n  function op_NEG(a, p) {\n    if (typeof a === 'number') return -a;\n    try { return O.NEG(a); } catch (e) { throw locate(e, p); }\n  }\n  function op_NOT(a, p) {\n    if (a === true) return false;\n    if (a === false) return true;\n    try { return O.NOT(a); } catch (e) { throw locate(e, p); }\n  }\n  function op_ADD(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a + b;\n    try { return O.ADD(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_SUB(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a - b;\n    try { return O.SUB(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_MUL(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a * b;\n    try { return O.MUL(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_DIV(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a / b;\n    try { return O.DIV(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_MOD(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number' && b !== 0) return a % b;\n    try { return O.MOD(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_LT(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a \u003c b;\n    try { return O.LT(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_LE(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a \u003c= b;\n    try { return O.LE(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_GT(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a > b;\n    try { return O.GT(a, b); } catch (e) { throw locate(e, p); }\n  }\n  function op_GE(a, b, p) {\n    if (typeof a === 'number' && typeof b === 'number') return a >= b;\n    try { return O.GE(a, b); } catch (e) { throw locate(e, p); }\n  }\n  const protoOf = Object.getPrototypeOf;\n  const RP = O.RECORD_PROTO;\n  const bindHost = (n) => (typeof host.bind === 'function' ? host.bind(n) : (...a) => host.call(n, a));\n  function runExec(fn) {\n    budget = MAX_STEPS;\n    depth = 1;\n    return fn();\n  }\n  function applyPending() {\n    let hops = 0;\n    while (pending !== null) {\n      hops++;\n      if (hops > 50) {\n        const e = hopsError();\n        e.lang = DIALECT;\n        throw e;\n      }\n      const to = pending;\n      pending = null;\n      scene = to;\n      if (host.clearParticles) host.clearParticles();\n      const en = ENTERS[to];\n      if (en) runExec(en);\n    }\n  }\n  function runMain() {\n    runExec(main);\n    if (scene \u003c 0 && pending === null && ENTERS.length > 0) pending = 0;\n    applyPending();\n  }\n  function event(kind, key) {\n    const from = scene;\n    for (const h of HANDLERS) {\n      if (h.kind !== kind) continue;\n      if (kind === 'key' && h.key !== key) continue;\n      if (h.scene !== null && h.scene !== scene) continue;\n      runExec(h.run);\n      applyPending();\n      if (scene !== from) break;\n    }\n  }\n\nfunction f0(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3;\ntk(2, 10);\ng0 = H0(11);\ntk(2, 12);\nl0 = 0;\ntk(4, 13);\nL1: while (ck(op_LT(l0, 6, 14), 14)) {\nC1: {\ntk(6, 13);\nH2(15, g0, H1(16, 1, 9));\ntk(4, 13);\nl0 = op_ADD(l0, 1, 18);\n}\n\ntk(5, 13);\n}\ntk(2, 19);\ng1 = H0(20);\ntk(2, 21);\nl1 = g0;\ntk(2, 21);\nl2 = 0;\ntk(5, 21);\nL2: while (ck(op_LT(l2, H3(21, l1), 21), 21)) {\nC2: {\ntk(4, 21);\nl3 = H4(21, l1, l2);\ntk(4, 21);\nH2(22, g1, l3);\n}\ntk(4, 21);\nl2 = op_ADD(l2, 1, 21);\ntk(6, 21);\n}\ntk(3, 23);\nH5(23, g1);\ntk(2, 24);\ng2 = H0(25);\ntk(2, 26);\ng3 = 0;\ntk(2, 27);\ng4 = 0;\ntk(2, 28);\ng5 = false;\ntk(2, 29);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f1(sp, l0) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l1, l2, l3, l4;\ntk(2, 30);\nl1 = 0;\ntk(2, 31);\nl2 = g0;\ntk(2, 31);\nl3 = 0;\ntk(5, 31);\nL3: while (ck(op_LT(l3, H3(31, l2), 31), 31)) {\nC3: {\ntk(4, 31);\nl4 = H4(31, l2, l3);\ntk(4, 31);\nif (ck(op_GT(l4, l0, 33), 33)) {\ntk(1, 31);\nbreak C3;\n}\ntk(4, 31);\nl1 = op_ADD(l1, 1, 36);\n}\ntk(4, 31);\nl3 = op_ADD(l3, 1, 31);\ntk(6, 31);\n}\ntk(2, 37);\nreturn l1;\ntk(2, 38);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f2(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0;\ntk(3, 39);\nif (ck(op_NOT(g5, 40), 40)) {\ntk(4, 41);\nl0 = H6(42, g0, g3);\ntk(7, 43);\nif (ck((l0 !== H4(45, g1, H7(44, g2))), 46)) {\ntk(4, 47);\ng4 = op_ADD(g4, 1, 48);\n}\ntk(4, 49);\nH2(49, g2, l0);\ntk(5, 50);\nif (ck((H7(51, g0) === 0), 52)) {\ntk(2, 53);\ng5 = true;\ntk(5, 54);\nH8(54, op_SUB(6, g4, 55));\ntk(3, 56);\nH9(56, \"win\");\ntk(1, 50);\n} else {\ntk(5, 57);\nif (ck(op_GE(g3, H7(58, g0), 59), 59)) {\ntk(5, 60);\ng3 = op_SUB(H7(61, g0), 1, 62);\n}\n}\n}\ntk(2, 62);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction f3(sp) {\n  if (depth >= MAX_DEPTH) throw locate(deepError(), sp);\n  depth++;\n  try {\nlet l0, l1, l2, l3, l4;\ntk(3, 63);\nH10(63, \"#0f172a\");\ntk(2, 64);\nl0 = 20;\ntk(2, 65);\nl1 = 0;\ntk(2, 66);\nl2 = g0;\ntk(2, 66);\nl3 = 0;\ntk(5, 66);\nL4: while (ck(op_LT(l3, H3(66, l2), 66), 66)) {\nC4: {\ntk(4, 66);\nl4 = H4(66, l2, l3);\ntk(4, 66);\nif (ck((l1 === g3), 68)) {\ntk(9, 66);\nH11(69, op_SUB(l0, 4, 70), 170, 52, 52, \"#facc15\");\n}\ntk(7, 66);\nH11(71, l0, 180, 44, 44, \"#38bdf8\");\ntk(10, 66);\nH12(72, op_ADD(\"\", l4, 73), op_ADD(l0, 14, 74), 208, \"#0f172a\");\ntk(4, 66);\nl0 = op_ADD(l0, 52, 76);\ntk(4, 66);\nl1 = op_ADD(l1, 1, 78);\n}\ntk(4, 66);\nl3 = op_ADD(l3, 1, 66);\ntk(6, 66);\n}\ntk(10, 79);\nH12(79, op_ADD(\"Your row: \", H13(80, g2, \" \"), 81), 12, 60, \"white\");\ntk(20, 82);\nH12(82, op_ADD(op_ADD(op_ADD(op_ADD(\"Mistakes \", g4, 83), \"   Done \", 84), H14(88, op_DIV(op_MUL(100, H7(85, g2), 86), 6, 87)), 89), \" percent\", 90), 12, 90, \"white\");\ntk(9, 91);\nH12(91, op_ADD(\"Small tiles left: \", f1(92, 4), 93), 12, 120, \"white\");\ntk(2, 94);\nif (ck(g5, 95)) {\ntk(12, 96);\nH12(96, op_ADD(op_ADD(\"Score \", op_SUB(6, g4, 97), 98), \"/6. Tap to play again\", 99), 10, 280, \"white\");\n}\ntk(2, 96);\nreturn undefined;\n  } finally {\n    depth--;\n  }\n}\nfunction h0() {\ntk(2, 100);\nf0(100);\ntk(2, 100);\nreturn undefined;\n}\nfunction h1() {\ntk(4, 101);\nif (ck(op_GT(g3, 0, 102), 102)) {\ntk(4, 103);\ng3 = op_SUB(g3, 1, 104);\n}\ntk(2, 104);\nreturn undefined;\n}\nfunction h2() {\ntk(7, 105);\nif (ck(op_LT(g3, op_SUB(H7(106, g0), 1, 107), 108), 108)) {\ntk(4, 109);\ng3 = op_ADD(g3, 1, 110);\n}\ntk(2, 110);\nreturn undefined;\n}\nfunction h3() {\ntk(2, 111);\nf2(111);\ntk(2, 111);\nreturn undefined;\n}\nfunction h4() {\ntk(2, 112);\nif (ck(g5, 113)) {\ntk(2, 114);\nf0(114);\n}\ntk(2, 114);\nreturn undefined;\n}\nfunction h5() {\ntk(2, 115);\nif (ck(g5, 116)) {\ntk(2, 117);\nf0(117);\ntk(1, 115);\n} else {\ntk(2, 118);\nf2(118);\n}\ntk(2, 118);\nreturn undefined;\n}\nfunction h6() {\ntk(2, 119);\nf3(119);\ntk(2, 119);\nreturn undefined;\n}\n\n\n  const B0 = bindHost(\"newList\");\n  function H0(p) {\n    try { return B0(); } catch (e) { throw locate(e, p); }\n  }\n  const B1 = bindHost(\"randInt\");\n  function H1(p, a0, a1) {\n    try { return B1(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B2 = bindHost(\"push\");\n  function H2(p, a0, a1) {\n    try { return B2(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B3 = bindHost(\"_loopSize\");\n  function H3(p, a0) {\n    try { return B3(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B4 = bindHost(\"at\");\n  function H4(p, a0, a1) {\n    try { return B4(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B5 = bindHost(\"sort\");\n  function H5(p, a0) {\n    try { return B5(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B6 = bindHost(\"removeAt\");\n  function H6(p, a0, a1) {\n    try { return B6(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B7 = bindHost(\"size\");\n  function H7(p, a0) {\n    try { return B7(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B8 = bindHost(\"saveBest\");\n  function H8(p, a0) {\n    try { return B8(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B9 = bindHost(\"sound\");\n  function H9(p, a0) {\n    try { return B9(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B10 = bindHost(\"clear\");\n  function H10(p, a0) {\n    try { return B10(a0); } catch (e) { throw locate(e, p); }\n  }\n  const B11 = bindHost(\"rect\");\n  function H11(p, a0, a1, a2, a3, a4) {\n    try { return B11(a0, a1, a2, a3, a4); } catch (e) { throw locate(e, p); }\n  }\n  const B12 = bindHost(\"text\");\n  function H12(p, a0, a1, a2, a3) {\n    try { return B12(a0, a1, a2, a3); } catch (e) { throw locate(e, p); }\n  }\n  const B13 = bindHost(\"join\");\n  function H13(p, a0, a1) {\n    try { return B13(a0, a1); } catch (e) { throw locate(e, p); }\n  }\n  const B14 = bindHost(\"round\");\n  function H14(p, a0) {\n    try { return B14(a0); } catch (e) { throw locate(e, p); }\n  }\n  const HANDLERS = [{ kind: \"start\", key: null, scene: null, run: h0 }, { kind: \"key\", key: \"ArrowLeft\", scene: null, run: h1 }, { kind: \"key\", key: \"ArrowRight\", scene: null, run: h2 }, { kind: \"key\", key: \"Space\", scene: null, run: h3 }, { kind: \"key\", key: \"Enter\", scene: null, run: h4 }, { kind: \"touch\", key: null, scene: null, run: h5 }, { kind: \"frame\", key: null, scene: null, run: h6 }];\n  const ENTERS = [];\n  return {\n    p: { globalNames: GLOBAL_NAMES, dialect: DIALECT, sceneNames: SCENE_NAMES },\n    get globals() { return [g0, g1, g2, g3, g4, g5]; },\n    get scene() { return scene; },\n    sceneName() { return scene \u003c 0 ? '' : SCENE_NAMES[scene]; },\n    runMain,\n    event,\n  };\n}\n";
 
   const { O, getField, setField } = M_ops_js;
   const { MgError } = M_errors_js;
