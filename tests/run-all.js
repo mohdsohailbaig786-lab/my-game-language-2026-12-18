@@ -33,6 +33,7 @@ import './errorview.test.js';
 import './hints.test.js';
 import './cli.test.js';
 import './builtins-more.test.js';
+import './telegram-hub.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);
