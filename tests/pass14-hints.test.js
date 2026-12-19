@@ -79,3 +79,8 @@ test('hint: "parseInt" and "parseFloat" point to toNumber', () => {
   assert.match(errorFor('print(parseFloat("4.5"))\n'), /Mirza has no "parseFloat"/);
   assert.match(errorFor('likho(parseInt("4"))\n', 'ur'), /Mirza mein "parseInt" nahi hota/);
 });
+
+test('hint: "String" points to toText', () => {
+  assert.match(errorFor('print(String(3))\n'), /Mirza has no "String"\. To turn a value into text, use toText/);
+  assert.match(errorFor('likho(String(3))\n', 'ur'), /Mirza mein "String" nahi hota/);
+});
