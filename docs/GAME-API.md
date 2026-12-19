@@ -75,6 +75,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `repeatText(s, n)`: text `s` ko `n` baar jod kar ek text. `n` 0 se 1000 ke beech poora number hona chahiye, warna error.
 - `toNumber(s)`: number wale text ko number banata hai, jaise "42" se 42. Number na ho to error.
 - `toText(v)`: kisi bhi value ko text bana deta hai, jaise `toText(4) + "px"` ka matlab "4px".
+- `pi()`: pi ki value (3.14159...). `atan2` aur angles ke saath kaam aata hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

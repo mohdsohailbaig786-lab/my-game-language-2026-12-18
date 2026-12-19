@@ -111,3 +111,7 @@ test('built-in toText makes text from any value', () => {
   assert.deepEqual(printedBoth('print(toText(4) + "px")\n'), ['4px']);
   assert.deepEqual(printedBoth('print(textLength(toText(12.5)))\n'), ['4']);
 });
+
+test('built-in pi is the circle constant', () => {
+  assert.deepEqual(printedBoth('print(floor(pi() * 100))\n'), ['314']);
+});
