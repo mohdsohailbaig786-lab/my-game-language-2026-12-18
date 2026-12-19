@@ -84,3 +84,8 @@ test('built-in startsWith tells whether a text begins with another text', () => 
   assert.deepEqual(printedBoth('print(startsWith("mirza", "zu"))\n'), ['false']);
   assert.deepEqual(printedBoth('if startsWith("mirza", "mir") {\n print("yes")\n}\n'), ['yes']);
 });
+
+test('built-in endsWith tells whether a text ends with another text', () => {
+  assert.deepEqual(printedBoth('print(endsWith("mirza", "za"))\n'), ['true']);
+  assert.deepEqual(printedBoth('print(endsWith("mirza", "mir"))\n'), ['false']);
+});
