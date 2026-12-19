@@ -12,3 +12,9 @@ test('hint: "class" points to a record and fn, in both languages', () => {
   assert.match(errorFor('class Ship { }\n'), /Mirza has no "class"\. To group values, use a record like \{ x: 0, y: 0 \}/);
   assert.match(errorFor('class Ship { }\n', 'ur'), /Mirza mein "class" nahi hota\. Values ek saath rakhne ke liye record likhein/);
 });
+
+test('hint: "import" and "export" say a game is one file', () => {
+  assert.match(errorFor('import "lib"\n'), /Mirza has no "import"\. A game is one file/);
+  assert.match(errorFor('export fn f() { }\n'), /Mirza has no "export"/);
+  assert.match(errorFor('import "lib"\n', 'ur'), /Mirza mein "import" nahi hota\. Game ek hi file/);
+});

@@ -15,6 +15,8 @@ const OTHER_LANGUAGE_WORDS = new Map([
   ['elif', { en: 'Mirza has no "elif". Use "else if" instead', ur: 'Mirza mein "elif" nahi hota. Uske bajaye "warna agar" likhein' }],
   ['console', { en: 'Mirza has no "console". To show a value on screen, use print(value)', ur: 'Mirza mein "console" nahi hota. Value dikhane ke liye likhein: likho(value)' }],
   ['class', { en: 'Mirza has no "class". To group values, use a record like { x: 0, y: 0 }. For actions, use fn', ur: 'Mirza mein "class" nahi hota. Values ek saath rakhne ke liye record likhein, jaise { x: 0, y: 0 }. Kaam ke liye fn use karein' }],
+  ['import', { en: 'Mirza has no "import". A game is one file, so put all the code in that same file', ur: 'Mirza mein "import" nahi hota. Game ek hi file mein likhi jaati hai, sara code usi mein rakhein' }],
+  ['export', { en: 'Mirza has no "export". A game is one file, so there is nothing to export', ur: 'Mirza mein "export" nahi hota. Game ek hi file hai, isliye kuch export karne ki zaroorat nahi' }],
 ]);
 
 // "Math" is a JavaScript habit. Mirza has the same math as plain words.
