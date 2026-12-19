@@ -113,6 +113,15 @@ Accuracy ke liye `tests/fuzz.test.js` aaya. Isme ek seeded generator random prog
 
 - Tests ab 854 hain (`npm test`)
 
+## Pass 14: chhote sudhaar, hints aur built-in
+
+Chhote, sach mein chalne wale sudhaar. Har sudhaar ka apna commit hai, aur har ek ka test ya doc line hai.
+
+- Naye built-in (tests/pass14-builtins.test.js mein har ek VM aur JS backend par chalta hai): `average`, `largest`, `smallest` (list ke numbers), `countOf` (list mein value kitni baar hai), `filledList` (ek value se bhari list), `trim`, `startsWith`, `endsWith` (true ya false), `repeatText`, `toNumber` (khali ya ghalat text par error), `toText`, `pi`, `radians`, `degrees`, `chance` (seeded random se), `between` (dono sire shamil). `docs/GAME-API.md` mein inki line hai
+- Naye hints (tests/pass14-hints.test.js): `class`, `import`, `export`, `try`, `catch`, `throw`, `do`, `async`, `typeof`, `new` (statement aur call ke andar), `this`, `Object`, `JSON`, `Array`, `parseInt`, `parseFloat`, `String`, `setTimeout`, `!==`, bina naam ka `fn`, aur C jaise `for (;;)` loop. Har ek ka error ab seedha batata hai ki Mirza mein kya likhein
+- `startsWith` aur `endsWith` true ya false dete hain, taake `if` ke saath seedha chalein
+- Tests ab 891 hain (`npm test`). Exports aur portal zips runtime badalne par dobara bane
+
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka
