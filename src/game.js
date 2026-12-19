@@ -241,6 +241,13 @@ const DEFS = [
     }
     return s.repeat(n);
   }],
+  ['toNumber', 's', (g, s) => {
+    const v = Number(s);
+    if (s.trim() === '' || Number.isNaN(v)) {
+      throw new MgError({ en: `"toNumber" needs text with a number in it, but got "${s}"`, ur: `"toNumber" ko number wala text chahiye, lekin "${s}" mila` });
+    }
+    return v;
+  }],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });

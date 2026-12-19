@@ -98,3 +98,11 @@ test('built-in repeatText repeats a text', () => {
 test('repeatText refuses a count that is not a whole number from 0', () => {
   assert.match(errorOf('print(repeatText("a", -1))\n'), /"repeatText" needs a whole number from 0 to 1000, but got -1/);
 });
+
+test('built-in toNumber turns a number text into a number', () => {
+  assert.deepEqual(printedBoth('print(toNumber("42") + 1)\n'), ['43']);
+});
+
+test('toNumber refuses text that is not a number', () => {
+  assert.match(errorOf('print(toNumber("abc"))\n'), /"toNumber" needs text with a number in it, but got "abc"/);
+});
