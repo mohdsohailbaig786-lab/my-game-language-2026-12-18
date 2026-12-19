@@ -84,4 +84,5 @@ Upload abhi nahi hua. Woh aap ki haan ke baad hoga. Sites ke rules aur sizes `do
 - `docs/HOW-IT-WORKS.md`: andar ka pipeline, bytecode aur record/replay
 - `docs/EXPORT.md`: game ko ek HTML file mein kaise export karein
 - `docs/PORTALS.md`: game sites par daalne ki tayyari, sizes aur checklist
+- `docs/TELEGRAM.md`: Telegram par games kholne ke liye BotFather ke steps (Mini App menu button, optional bot)
 - `docs/ROADMAP.md`: kya baaki hai
