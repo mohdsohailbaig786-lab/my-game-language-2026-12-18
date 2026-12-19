@@ -40,6 +40,26 @@ function costOf(e) {
   }
 }
 
+// One helper per operator. Two numbers are done on the spot; every other case, and a division
+// or modulo by zero, goes to the same function in ops.js that the VM uses, so the message is the same.
+const NUM_OPS = {
+  ADD: ['a + b', true],
+  SUB: ['a - b', true],
+  MUL: ['a * b', true],
+  DIV: ['a / b', false],
+  MOD: ['a % b', false],
+  LT: ['a < b', true],
+  LE: ['a <= b', true],
+  GT: ['a > b', true],
+  GE: ['a >= b', true],
+};
+const OP_HELPERS = Object.entries(NUM_OPS)
+  .map(([name, [expr, anyB]]) => `  function op_${name}(a, b, p) {
+    if (typeof a === 'number' && typeof b === 'number'${anyB ? '' : ' && b !== 0'}) return ${expr};
+    try { return O.${name}(a, b); } catch (e) { throw locate(e, p); }
+  }`)
+  .join('\n');
+
 // Helpers written into every generated module. They are the same for every program.
 const RUNTIME = `
   function locate(e, p) {
@@ -66,29 +86,22 @@ const RUNTIME = `
     if (budget < 0) throw locate(stepsError(), p);
   }
   function ck(v, p) {
+    if (v === true || v === false) return v;
     try { return O.CHK(v); } catch (e) { throw locate(e, p); }
   }
-  function un(fn, a, p) {
-    try { return fn(a); } catch (e) { throw locate(e, p); }
+  function op_NEG(a, p) {
+    if (typeof a === 'number') return -a;
+    try { return O.NEG(a); } catch (e) { throw locate(e, p); }
   }
-  function bin(fn, a, b, p) {
-    try { return fn(a, b); } catch (e) { throw locate(e, p); }
+  function op_NOT(a, p) {
+    if (a === true) return false;
+    if (a === false) return true;
+    try { return O.NOT(a); } catch (e) { throw locate(e, p); }
   }
-  function gf(o, name, p) {
-    try { return getField(o, name); } catch (e) { throw locate(e, p); }
-  }
-  function sf(o, name, v, p) {
-    try { setField(o, name, v); } catch (e) { throw locate(e, p); }
-  }
-  function hc(name, args, p) {
-    try { return host.call(name, args); } catch (e) { throw locate(e, p); }
-  }
-  function mk(shape, vals) {
-    const r = Object.create(null);
-    const names = SHAPES[shape];
-    for (let i = 0; i < names.length; i++) r[names[i]] = vals[i];
-    return r;
-  }
+${OP_HELPERS}
+  const protoOf = Object.getPrototypeOf;
+  const RP = O.RECORD_PROTO;
+  const bindHost = (n) => (typeof host.bind === 'function' ? host.bind(n) : (...a) => host.call(n, a));
   function runExec(fn) {
     budget = MAX_STEPS;
     depth = 1;
@@ -158,6 +171,15 @@ function generate(prog, res, dialect) {
   };
   const here = () => posFor(pos[0], pos[1]);
   const shapes = [];
+  const shapeIdx = new Map();
+  // The field names that are read and written, and the game functions that are called, each get one helper.
+  const getters = new Map();
+  const setters = new Map();
+  const hosts = new Map();
+  const named = (map, name) => {
+    if (!map.has(name)) map.set(name, map.size);
+    return map.get(name);
+  };
   // Loops being written (innermost last) and a counter that makes each loop's labels unique.
   const loops = [];
   let loopIds = 0;
@@ -168,13 +190,18 @@ function generate(prog, res, dialect) {
       case 'Record': {
         const vals = e.fields.map((f) => expr(f.value));
         setPos(e.line, e.col);
-        shapes.push(e.fields.map((f) => f.name));
-        return `mk(${shapes.length - 1}, [${vals.join(', ')}])`;
+        const names = e.fields.map((f) => f.name);
+        const key = JSON.stringify(names);
+        if (!shapeIdx.has(key)) {
+          shapeIdx.set(key, shapes.length);
+          shapes.push(names);
+        }
+        return `new R${shapeIdx.get(key)}(${vals.join(', ')})`;
       }
       case 'Field': {
         const o = expr(e.obj);
         setPos(e.line, e.col);
-        return `gf(${o}, ${jsStr(e.name)}, ${here()})`;
+        return `G${named(getters, e.name)}(${o}, ${here()})`;
       }
       case 'Num':
         return numLit(e.value);
@@ -186,13 +213,16 @@ function generate(prog, res, dialect) {
         return e.ref.kind === 'local' ? `l${e.ref.slot}` : `g${e.ref.index}`;
       case 'Unary': {
         const x = expr(e.expr);
-        return `un(O.${e.op === '-' ? 'NEG' : 'NOT'}, ${x}, ${here()})`;
+        return `op_${e.op === '-' ? 'NEG' : 'NOT'}(${x}, ${here()})`;
       }
       case 'Bin': {
         const l = expr(e.left);
         const r = expr(e.right);
         setPos(e.line, e.col);
-        return `bin(O.${OP_OF[e.op]}, ${l}, ${r}, ${here()})`;
+        const name = OP_OF[e.op];
+        if (name === 'EQ') return `(${l} === ${r})`;
+        if (name === 'NE') return `(${l} !== ${r})`;
+        return `op_${name}(${l}, ${r}, ${here()})`;
       }
       case 'Logic': {
         // Short-circuit, with the same checks the VM makes on each side.
@@ -208,7 +238,7 @@ function generate(prog, res, dialect) {
         const args = e.args.map((a) => expr(a));
         setPos(e.line, e.col);
         if (e.callKind === 'user') return `f${e.fnIndex}(${[here(), ...args].join(', ')})`;
-        return `hc(${jsStr(e.name)}, [${args.join(', ')}], ${here()})`;
+        return `H${named(hosts, e.name)}(${[here(), ...args].join(', ')})`;
       }
       default:
         throw new Error(`internal: unknown expression ${e.t}`);
@@ -257,7 +287,7 @@ function generate(prog, res, dialect) {
         const o = expr(s.obj);
         const v = expr(s.value);
         setPos(s.line, s.col);
-        return `${T(costOf(s.obj) + costOf(s.value) + 1)}sf(${o}, ${jsStr(s.name)}, ${v}, ${here()});`;
+        return `${T(costOf(s.obj) + costOf(s.value) + 1)}S${named(setters, s.name)}(${o}, ${v}, ${here()});`;
       }
       case 'Switch':
         return `${T(1)}pending = ${s.index};`;
@@ -328,6 +358,33 @@ ${code}
   for (let i = 0; i < res.globalCount; i++) globalDecl.push(`g${i}`);
   const globalsGetter = globalDecl.length ? `let ${globalDecl.map((g) => `${g} = undefined`).join(', ')};` : '';
 
+  const recordFns = shapes
+    .map((names, i) => `  function R${i}(${names.map((_, k) => `v${k}`).join(', ')}) {\n${names.map((n, k) => `    this[${jsStr(n)}] = v${k};`).join('\n')}\n  }\n  R${i}.prototype = RP;`)
+    .join('\n');
+  const accessFns = [
+    ...[...getters].map(([name, i]) => `  function G${i}(o, p) {
+    if (o !== null && typeof o === 'object' && protoOf(o) === RP) {
+      const v = o[${jsStr(name)}];
+      if (v !== undefined) return v;
+    }
+    try { return getField(o, ${jsStr(name)}); } catch (e) { throw locate(e, p); }
+  }`),
+    ...[...setters].map(([name, i]) => `  function S${i}(o, v, p) {
+    if (o !== null && typeof o === 'object' && protoOf(o) === RP && o[${jsStr(name)}] !== undefined) {
+      o[${jsStr(name)}] = v;
+      return;
+    }
+    try { setField(o, ${jsStr(name)}, v); } catch (e) { throw locate(e, p); }
+  }`),
+    ...[...hosts].map(([name, i]) => {
+      const ps = Array.from({ length: BUILTINS.get(name) || 0 }, (_, k) => `a${k}`).join(', ');
+      return `  const B${i} = bindHost(${jsStr(name)});
+  function H${i}(p${ps ? `, ${ps}` : ''}) {
+    try { return B${i}(${ps}); } catch (e) { throw locate(e, p); }
+  }`;
+    }),
+  ].join('\n');
+
   return `// Mirza program compiled to JavaScript. Generated code: do not edit by hand.
 const DIALECT = ${jsStr(dialect)};
 const GLOBAL_NAMES = ${JSON.stringify(res.globalNames)};
@@ -351,6 +408,8 @@ ${RUNTIME}
 ${fnCode.join('\n')}
 ${handlerFns.join('\n')}
 ${enterFns.join('\n')}
+${recordFns}
+${accessFns}
   const HANDLERS = [${HANDLERS.join(', ')}];
   const ENTERS = [${ENTERS.join(', ')}];
   return {
