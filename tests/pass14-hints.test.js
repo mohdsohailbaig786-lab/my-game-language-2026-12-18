@@ -56,3 +56,8 @@ test('hint: a C-style for header gets the for-in advice', () => {
   assert.match(errorFor('for (let i = 0; i < 3; i++) { print(i) }\n'), /Mirza has no "\( ; ; \)" loop\. Use: for item in list/);
   assert.match(errorFor('dohrao (rakho i = 0; i < 3; i++) { likho(i) }\n', 'ur'), /Mirza mein "\( ; ; \)" wala loop nahi hota/);
 });
+
+test('hint: "typeof" is not a Mirza word, in a call too', () => {
+  assert.match(errorFor('print(typeof 3)\n'), /Mirza has no "typeof"\. Values are numbers/);
+  assert.match(errorFor('likho(typeof(3))\n', 'ur'), /Mirza mein "typeof" nahi hota/);
+});
