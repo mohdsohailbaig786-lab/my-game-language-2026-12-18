@@ -40,6 +40,11 @@ function checkArg(name, kind, v, i) {
   }
 }
 
+// True when the value is the kind the function wants. A wrong one goes to checkArg for the message.
+function okKind(kind, v) {
+  return kind === 'a' || (kind === 'n' ? typeof v === 'number' : kind === 's' ? typeof v === 'string' : Array.isArray(v));
+}
+
 function fmt(v) {
   if (Array.isArray(v)) return `[${v.map(fmt).join(', ')}]`;
   if (v === undefined) return 'nothing';
@@ -240,6 +245,7 @@ export class Game {
     this.audio = null;
     this.muted = muted; // when true, beep() and sound() stay quiet (the game logic is the same)
     this.bestMem = 0;
+    this.bound = new Map(); // name -> the checked function, made once by bind()
     this.keys = new Set();
     // Keys that count as held during the current step: held now, or pressed since the last step.
     this.frameKeys = new Set();
@@ -315,11 +321,18 @@ export class Game {
     if (scale < 1) throw new MgError({ en: `"${name}" needs a scale of 1 or more`, ur: `"${name}" ko scale 1 ya usse zyada chahiye` });
     if (!this.ctx) return;
     const o = this.offset();
-    cells.forEach((row, r) => row.forEach((color, c) => {
-      if (color === null) return;
-      this.ctx.fillStyle = color;
-      this.ctx.fillRect(x + o + c * scale, y + o + r * scale, scale, scale);
-    }));
+    const ctx = this.ctx;
+    const x0 = x + o;
+    const y0 = y + o;
+    for (let r = 0; r < cells.length; r++) {
+      const row = cells[r];
+      for (let c = 0; c < row.length; c++) {
+        const color = row[c];
+        if (color === null) continue;
+        ctx.fillStyle = color;
+        ctx.fillRect(x0 + c * scale, y0 + r * scale, scale, scale);
+      }
+    }
   }
 
   attach(vm) {
@@ -349,13 +362,18 @@ export class Game {
   // Moves every dot one frame and drops the ones whose life is over.
   stepParticles() {
     if (this.particles.length === 0) return;
-    for (const p of this.particles) {
+    // The live dots are packed to the front of the same list, so no new list is made each frame.
+    const list = this.particles;
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
       p.x += p.vx;
       p.y += p.vy;
       p.vy += 0.08;
       p.life -= 1;
+      if (p.life > 0) list[n++] = p;
     }
-    this.particles = this.particles.filter((p) => p.life > 0);
+    list.length = n;
   }
 
   // Draws the dots on top of the frame. With reduced motion they are still counted and moved
@@ -387,11 +405,58 @@ export class Game {
     return end === undefined ? 0 : Math.max(0, end - this.frames);
   }
 
-  call(name, args) {
+  // The checked version of one game function, made once. The checks and the messages are the
+  // same as in call(); the VM and the JavaScript backend keep these and call them directly.
+  bind(name) {
+    const have = this.bound.get(name);
+    if (have !== undefined) return have;
     const def = TABLE.get(name);
-    if (!def) throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
-    [...def.sig].forEach((kind, i) => checkArg(name, kind, args[i], i));
-    return def.fn(this, ...args);
+    let f;
+    if (!def) {
+      f = () => {
+        throw new MgError({ en: `Unknown function "${name}"`, ur: `Function "${name}" pehchana nahi gaya` });
+      };
+    } else {
+      const g = this;
+      const fn = def.fn;
+      const kinds = def.sig.split('');
+      const n = kinds.length;
+      const [k0, k1, k2] = kinds;
+      if (n === 0) {
+        f = () => fn(g);
+      } else if (n === 1) {
+        f = (a) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          return fn(g, a);
+        };
+      } else if (n === 2) {
+        f = (a, b) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          if (!okKind(k1, b)) checkArg(name, k1, b, 1);
+          return fn(g, a, b);
+        };
+      } else if (n === 3) {
+        f = (a, b, c) => {
+          if (!okKind(k0, a)) checkArg(name, k0, a, 0);
+          if (!okKind(k1, b)) checkArg(name, k1, b, 1);
+          if (!okKind(k2, c)) checkArg(name, k2, c, 2);
+          return fn(g, a, b, c);
+        };
+      } else {
+        f = function (a, b, c, d, e, h, i, j) {
+          for (let x = 0; x < n; x++) {
+            if (!okKind(kinds[x], arguments[x])) checkArg(name, kinds[x], arguments[x], x);
+          }
+          return fn(g, a, b, c, d, e, h, i, j);
+        };
+      }
+    }
+    this.bound.set(name, f);
+    return f;
+  }
+
+  call(name, args) {
+    return this.bind(name)(...args);
   }
 
   print(line) {
@@ -527,15 +592,21 @@ export class Game {
   // One fixed step. Input that arrived since the last step is handled first.
   tick() {
     // A quick tap (press and release between two steps) still counts as held for one step.
-    const held = new Set([...this.keys, ...this.pendingKeys]);
+    const pending = this.pendingKeys;
+    let held;
+    if (pending.length === 0) {
+      held = this.keys;
+    } else {
+      held = new Set(this.keys);
+      for (const k of pending) held.add(k);
+    }
     this.frameKeys = held;
-    const entry = {
-      keys: this.pendingKeys,
-      touches: this.pendingTouches,
-      held: [...held],
-      pointer: { ...this.pointer },
-    };
-    this.pendingKeys = [];
+    const touches = this.pendingTouches;
+    // The input is only copied into a record when a recording is running.
+    const entry = this.recording
+      ? { keys: pending, touches, held: [...held], pointer: { ...this.pointer } }
+      : { keys: pending, touches };
+    if (pending.length !== 0 || this.recording) this.pendingKeys = [];
     this.pendingTouches = 0;
     if (this.recording) this.recording.push(entry);
     this.advance(entry);
