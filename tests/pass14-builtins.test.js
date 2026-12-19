@@ -128,3 +128,9 @@ test('built-in chance is a random yes or no with a chance p', () => {
   assert.deepEqual(printedBoth('if chance(0) {\n print("yes")\n} else {\n print("no")\n}\n'), ['no']);
   assert.deepEqual(printedBoth('if chance(1) {\n print("yes")\n} else {\n print("no")\n}\n'), ['yes']);
 });
+
+test('built-in between checks a number is in a range, both ends included', () => {
+  assert.deepEqual(printedBoth('if between(5, 1, 10) {\n print("in")\n} else {\n print("out")\n}\n'), ['in']);
+  assert.deepEqual(printedBoth('if between(10, 1, 10) {\n print("in")\n} else {\n print("out")\n}\n'), ['in']);
+  assert.deepEqual(printedBoth('if between(11, 1, 10) {\n print("in")\n} else {\n print("out")\n}\n'), ['out']);
+});

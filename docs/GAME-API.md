@@ -79,6 +79,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `radians(d)`: degree ko radian mein badalta hai. `radians(180)` ka matlab pi ke barabar.
 - `degrees(r)`: radian ko degree mein badalta hai. `degrees(pi())` ka matlab 180.
 - `chance(p)`: `p` ke hisaab se yes ya no. `chance(0.25)` ka matlab 25 percent yes. `p` 0 se 1 ke beech ho.
+- `between(v, lo, hi)`: `v` `lo` aur `hi` ke beech ho (dono included) to yes, warna no.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
