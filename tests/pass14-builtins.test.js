@@ -115,3 +115,7 @@ test('built-in toText makes text from any value', () => {
 test('built-in pi is the circle constant', () => {
   assert.deepEqual(printedBoth('print(floor(pi() * 100))\n'), ['314']);
 });
+
+test('built-in radians converts degrees to radians', () => {
+  assert.deepEqual(printedBoth('print(floor(radians(180) * 100))\n'), ['314']);
+});
