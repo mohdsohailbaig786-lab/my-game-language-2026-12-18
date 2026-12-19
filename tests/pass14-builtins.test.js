@@ -51,3 +51,11 @@ test('built-in largest finds the biggest number', () => {
 test('largest of an empty list stops with a friendly message', () => {
   assert.match(errorOf('let l = newList()\nprint(largest(l))\n'), /"largest" needs a list of numbers with at least one value/);
 });
+
+test('built-in smallest finds the smallest number', () => {
+  assert.deepEqual(printedBoth(listOf(3, 8, -2) + 'print(smallest(l))\n'), ['-2']);
+});
+
+test('smallest of an empty list stops with a friendly message', () => {
+  assert.match(errorOf('let l = newList()\nprint(smallest(l))\n'), /"smallest" needs a list of numbers with at least one value/);
+});

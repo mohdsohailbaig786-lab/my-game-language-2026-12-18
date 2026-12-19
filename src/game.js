@@ -219,6 +219,12 @@ const DEFS = [
     }
     return l.reduce((a, b) => (b > a ? b : a));
   }],
+  ['smallest', 'l', (g, l) => {
+    if (l.length === 0 || !l.every((v) => typeof v === 'number')) {
+      throw new MgError({ en: '"smallest" needs a list of numbers with at least one value', ur: '"smallest" ko kam se kam ek number wali list chahiye' });
+    }
+    return l.reduce((a, b) => (b < a ? b : a));
+  }],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });
