@@ -68,6 +68,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `largest(list)`: numbers ki list mein sab se bada number. Khali list ya numbers ke alawa value wali list par error.
 - `smallest(list)`: numbers ki list mein sab se chhota number. Khali list ya numbers ke alawa value wali list par error.
 - `countOf(list, v)`: list mein `v` kitni baar aaya hai, us ki ginti. Numbers aur texts ke liye sahi chalta hai.
+- `filledList(n, v)`: `v` ki `n` copies wali nayi list. `n` 0 se 100000 ke beech poora number hona chahiye, warna error. Numbers aur texts ke liye best hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

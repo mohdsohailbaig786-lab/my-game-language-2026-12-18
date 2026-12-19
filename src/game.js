@@ -226,6 +226,12 @@ const DEFS = [
     return l.reduce((a, b) => (b < a ? b : a));
   }],
   ['countOf', 'la', (g, l, v) => l.filter((x) => x === v).length],
+  ['filledList', 'na', (g, n, v) => {
+    if (!Number.isInteger(n) || n < 0 || n > 100000) {
+      throw new MgError({ en: `"filledList" needs a whole number from 0 to 100000, but got ${n}`, ur: `"filledList" ko 0 se 100000 tak poora number chahiye, lekin ${n} mila` });
+    }
+    return Array.from({ length: n }, () => v);
+  }],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });

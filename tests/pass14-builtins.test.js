@@ -64,3 +64,12 @@ test('built-in countOf counts how many times a value appears', () => {
   assert.deepEqual(printedBoth(listOf(1, 2, 1, 3, 1) + 'print(countOf(l, 1))\n'), ['3']);
   assert.deepEqual(printedBoth(listOf(1, 2) + 'print(countOf(l, 9))\n'), ['0']);
 });
+
+test('built-in filledList makes a list of copies', () => {
+  assert.deepEqual(printedBoth('print(filledList(3, 7))\n'), ['[7, 7, 7]']);
+  assert.deepEqual(printedBoth('print(filledList(0, 1))\n'), ['[]']);
+});
+
+test('filledList refuses a count that is not a whole number from 0', () => {
+  assert.match(errorOf('print(filledList(-1, 0))\n'), /"filledList" needs a whole number from 0 to 100000, but got -1/);
+});
