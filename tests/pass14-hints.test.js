@@ -61,3 +61,8 @@ test('hint: "typeof" is not a Mirza word, in a call too', () => {
   assert.match(errorFor('print(typeof 3)\n'), /Mirza has no "typeof"\. Values are numbers/);
   assert.match(errorFor('likho(typeof(3))\n', 'ur'), /Mirza mein "typeof" nahi hota/);
 });
+
+test('hint: "new" also stops a call like print(new Date())', () => {
+  assert.match(errorFor('print(new Date())\n'), /Mirza has no "new"\. To make an empty list use newList\(\)/);
+  assert.match(errorFor('likho(new Date())\n', 'ur'), /Mirza mein "new" nahi hota/);
+});
