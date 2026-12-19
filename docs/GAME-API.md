@@ -65,6 +65,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `reverse(list)`: list ko ulta kar deta hai (list khud badal jati hai). Pehli value akhri ho jati hai.
 - `pickRandom(list)`: list mein se ek value random chun kar deta hai. Khali list par error.
 - `average(list)`: numbers ki list ka average (ausat). Khali list ya numbers ke alawa value wali list par error.
+- `largest(list)`: numbers ki list mein sab se bada number. Khali list ya numbers ke alawa value wali list par error.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

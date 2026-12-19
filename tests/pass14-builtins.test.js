@@ -43,3 +43,11 @@ test('built-in average gives the middle value of a list', () => {
 test('average of an empty list stops with a friendly message', () => {
   assert.match(errorOf('let l = newList()\nprint(average(l))\n'), /"average" needs a list of numbers with at least one value/);
 });
+
+test('built-in largest finds the biggest number', () => {
+  assert.deepEqual(printedBoth(listOf(3, 8, -2) + 'print(largest(l))\n'), ['8']);
+});
+
+test('largest of an empty list stops with a friendly message', () => {
+  assert.match(errorOf('let l = newList()\nprint(largest(l))\n'), /"largest" needs a list of numbers with at least one value/);
+});

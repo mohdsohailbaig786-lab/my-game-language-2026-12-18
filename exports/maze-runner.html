@@ -837,6 +837,12 @@ const DEFS = [
     }
     return l.reduce((a, b) => a + b, 0) / l.length;
   }],
+  ['largest', 'l', (g, l) => {
+    if (l.length === 0 || !l.every((v) => typeof v === 'number')) {
+      throw new MgError({ en: '"largest" needs a list of numbers with at least one value', ur: '"largest" ko kam se kam ek number wali list chahiye' });
+    }
+    return l.reduce((a, b) => (b > a ? b : a));
+  }],
   ['pickRandom', 'l', (g, l) => {
     if (l.length === 0) {
       throw new MgError({ en: '"pickRandom" needs a list with at least one value', ur: '"pickRandom" ko kam se kam ek value wali list chahiye' });
