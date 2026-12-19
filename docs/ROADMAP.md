@@ -58,6 +58,15 @@
 - Tests ab 462 hain (`npm test`)
 - Ye sab sirf Node mein test hua hai. Asli browser ya phone par Brick Breaker ka paddle, touch, sound ya frame rate abhi nahi dekha gaya
 
+## Pass 11: Telegram
+- `telegram/index.html`: games ka hub page (phone-first, vw/vh sizing, viewport meta). Har export (`exports/`) ki list, Roman Urdu ka ek line ka tafseel, aur game ek frame mein khulti hai, "Wapas" button ke saath. Telegram ka script optional hai: Telegram ke bahar bhi page chalti hai. Telegram ready, expand, disableVerticalSwipes, theme ke rang aur BackButton ke calls hain, purane client par bhi page nahi tootta
+- `telegram/bot.js`: chhota bot (`/start` mein "Khel shuru karein" web_app button, `/games` mein list aur links, `/help`). Sirf Node ke built-in, token sirf env var `TELEGRAM_BOT_TOKEN` se, kabhi chhapta nahi. Optional hai: menu button bina server ke bhi kaam karta hai
+- `docs/TELEGRAM.md`: BotFather ke steps Roman Urdu mein (bot banana, menu button, /newapp optional, bot.js optional, token leak par /revoke)
+- Tests: hub ke tests (har export listed, koi bahar ka link nahi siwaye Telegram script ke, viewport aur vw/vh, Node mein click aur Wapas ka flow ek nakli page par) aur bot ke tests (messages aur buttons, bina network ke)
+- `--portal telegram` option nahi banaya gaya (zaroori nahi tha; hub ke liye export files wahi hain)
+- Ye sab sirf Node mein test hua hai. Asli Telegram, Telegram ke andar Mini App, phone ya asli browser par iframe mein game ka touch, awaaz ya size abhi nahi dekha gaya. Bot ne kisi asli chat mein jawab nahi diya, aur koi bot ya token nahi banaya gaya
+- Tests ab 538 hain (`npm test`)
+
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka
@@ -66,6 +75,7 @@
 - Portal upload: koi bhi site par upload ya submit nahi hua. Yeh aap ki haan, aur site par aap ke account ke saath hoga
 - CrazyGames ka SDK bundle nahi kiya gaya (rule hai ke koi third-party SDK bundle ya fetch nahi hoga). Full launch ke liye SDK aap ko khud jorna hoga
 - Newgrounds, Poki aur GameJolt ke current rules poore nahi padhe gaye (docs/PORTALS.md mein unverified likha hai)
+- Telegram: asli Telegram ya phone par hub page, Mini App ka iframe, touch controls, awaaz, aur bot ka jawab test nahi hua. Bot aur menu button ke liye BotFather ke steps aap ko khud karne hain (`docs/TELEGRAM.md`)
 
 ## Agla kaam
 
