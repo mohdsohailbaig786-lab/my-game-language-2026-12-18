@@ -73,3 +73,9 @@ test('hint: "Object", "JSON" and "Array" are not Mirza words', () => {
   assert.match(errorFor('print(Array.isArray(l))\n', 'en'), /Mirza has no "Array"\. Make a list with newList/);
   assert.match(errorFor('likho(Object.keys(o))\n', 'ur'), /Mirza mein "Object" nahi hota/);
 });
+
+test('hint: "parseInt" and "parseFloat" point to toNumber', () => {
+  assert.match(errorFor('print(parseInt("4"))\n'), /Mirza has no "parseInt"\. To turn number text into a number, use toNumber/);
+  assert.match(errorFor('print(parseFloat("4.5"))\n'), /Mirza has no "parseFloat"/);
+  assert.match(errorFor('likho(parseInt("4"))\n', 'ur'), /Mirza mein "parseInt" nahi hota/);
+});

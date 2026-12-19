@@ -27,6 +27,8 @@ const nothingWord = (name) => ({
 // Says the Mirza way for a function name that other languages use.
 const wordFor = (en, ur) => () => ({ en, ur });
 export const FOREIGN_WORDS = new Map([
+  ['parseInt', wordFor('Mirza has no "parseInt". To turn number text into a number, use toNumber(text)', 'Mirza mein "parseInt" nahi hota. Number wale text ko number banane ke liye toNumber(text) likhein')],
+  ['parseFloat', wordFor('Mirza has no "parseFloat". To turn number text into a number, use toNumber(text)', 'Mirza mein "parseFloat" nahi hota. Number wale text ko number banane ke liye toNumber(text) likhein')],
   ['null', nothingWord], ['nil', nothingWord], ['None', nothingWord], ['undefined', nothingWord], ['NULL', nothingWord],
   ['append', wordFor("Mirza has no \"append\". To add a value to a list, use push(list, value)", "Mirza mein \"append\" nahi hota. List mein value dalne ke liye push(list, value) likhein")],
   ['length', wordFor("Mirza has no \"length\". To count the items in a list, use size(list)", "Mirza mein \"length\" nahi hota. List ke items ginne ke liye size(list) likhein")],
