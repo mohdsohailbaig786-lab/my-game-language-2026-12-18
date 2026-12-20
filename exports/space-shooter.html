@@ -908,6 +908,12 @@ const DEFS = [
     index(l, j, 'swapAt');
     [l[i], l[j]] = [l[j], l[i]];
   }],
+  ['fixed', 'nn', (g, v, digits) => {
+    if (!Number.isInteger(digits) || digits < 0 || digits > 10) {
+      throw new MgError({ en: `"fixed" needs digits from 0 to 10, but got ${digits}`, ur: `"fixed" ko 0 se 10 tak digits chahiye, lekin ${digits} mila` });
+    }
+    return v.toFixed(digits);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

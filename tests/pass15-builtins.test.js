@@ -81,3 +81,12 @@ test('built-in swapAt swaps two items, the same on both backends', () => {
 test('swapAt with a position outside the list stops with a friendly message', () => {
   assert.match(errorOf('let l = newList()\npush(l, 1)\nswapAt(l, 0, 5)\n'), /"swapAt" position 5 is outside the list \(its size is 1\)/);
 });
+
+test('built-in fixed shows a fixed number of decimal digits, the same on both backends', () => {
+  assert.deepEqual(printedBoth('print(fixed(3.14159, 2))\nprint(fixed(2, 0))\n'), ['3.14', '2']);
+});
+
+test('fixed with digits outside 0 to 10 stops with a friendly message in both languages', () => {
+  assert.match(errorOf('print(fixed(1, 11))\n'), /"fixed" needs digits from 0 to 10, but got 11/);
+  assert.match(errorOf('print(fixed(1, 11))\n', 'ur'), /"fixed" ko 0 se 10 tak digits chahiye, lekin 11 mila/);
+});
