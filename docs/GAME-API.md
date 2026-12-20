@@ -91,6 +91,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `swapAt(l, i, j)`: list ki do positions ki cheezein aapas mein badal deta hai. Dono positions list ke andar honi chahiye.
 - `fixed(v, digits)`: number ko itne decimal digits tak likhta hai, jaise `fixed(3.14159, 2)` ka matlab "3.14". Digits 0 se 10 ke beech hone chahiye.
 - `log(v)`: natural logarithm (base e). v 0 ya usse kam nahi ho sakta. `log(1)` ka natija 0 hai.
+- `sliceList(l, from, to)`: list ka ek hissa nayi list mein deta hai. `from` se `to` se pehle tak ki cheezein milti hain (to wali position shamil nahi). Asal list nahi badalti.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

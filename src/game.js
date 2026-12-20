@@ -294,6 +294,12 @@ const DEFS = [
     if (v <= 0) throw new MgError({ en: `"log" needs a number above 0, but got ${v}`, ur: `"log" ko 0 se bada number chahiye, lekin ${v} mila` });
     return Math.log(v);
   }],
+  ['sliceList', 'lnn', (g, l, from, to) => {
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to > l.length || from > to) {
+      throw new MgError({ en: `"sliceList" needs positions from 0 up to the list size (${l.length}), with the first one not bigger than the second`, ur: `"sliceList" ko 0 se list ke size (${l.length}) tak ki positions chahiye, aur pehli wali doosri se bari na ho` });
+    }
+    return l.slice(from, to);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

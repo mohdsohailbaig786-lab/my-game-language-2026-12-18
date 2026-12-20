@@ -99,3 +99,11 @@ test('log of 0 or less stops with a friendly message in both languages', () => {
   assert.match(errorOf('print(log(0))\n'), /"log" needs a number above 0, but got 0/);
   assert.match(errorOf('print(log(0))\n', 'ur'), /"log" ko 0 se bada number chahiye, lekin 0 mila/);
 });
+
+test('built-in sliceList gives a part of the list, the same on both backends', () => {
+  assert.deepEqual(printedBoth('let l = newList()\npush(l, 1)\npush(l, 2)\npush(l, 3)\npush(l, 4)\nlet m = sliceList(l, 1, 3)\nprint(join(m, "-"))\nprint(size(l))\n'), ['2-3', '4']);
+});
+
+test('sliceList with positions outside the list stops with a friendly message', () => {
+  assert.match(errorOf('let l = newList()\npush(l, 1)\nprint(sliceList(l, 0, 4))\n'), /"sliceList" needs positions from 0 up to the list size \(1\)/);
+});
