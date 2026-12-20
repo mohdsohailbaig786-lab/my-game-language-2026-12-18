@@ -891,6 +891,7 @@ const DEFS = [
     return s.split(from).join(to);
   }],
   ['containsText', 'ss', (g, s, part) => s.includes(part)],
+  ['tan', 'n', (g, v) => Math.tan(v)],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

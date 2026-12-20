@@ -45,3 +45,7 @@ test('replaceText with an empty old text stops with a friendly message in both l
 test('built-in containsText says yes or no, the same on both backends', () => {
   assert.deepEqual(printedBoth('print(containsText("hello", "ell"))\nprint(containsText("hello", "xyz"))\n'), ['true', 'false']);
 });
+
+test('built-in tan gives the tangent of an angle, the same on both backends', () => {
+  assert.deepEqual(printedBoth('print(tan(0))\nprint(round(tan(0.7853981633974483) * 1000))\n'), ['0', '1000']);
+});

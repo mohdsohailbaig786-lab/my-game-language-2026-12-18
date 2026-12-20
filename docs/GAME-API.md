@@ -84,6 +84,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 
 - `replaceText(s, old, to)`: text `s` mein `old` ki har jagah `to` likh deta hai. `replaceText("a-b-c", "-", "+")` ka matlab "a+b+c". `old` khali nahi ho sakta.
 - `containsText(s, part)`: agar text `s` mein `part` ho to yes (true), warna no (false). `containsText("hello", "ell")` ka natija true hai.
+- `tan(v)`: angle v (radian mein) ka tangent. `sin` aur `cos` ki tarah kaam karta hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
