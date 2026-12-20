@@ -116,3 +116,12 @@ test('letterAt outside the text stops with a friendly message in both languages'
   assert.match(errorOf('print(letterAt("abc", 3))\n'), /"letterAt" position 3 is outside the text \(its length is 3\)/);
   assert.match(errorOf('print(letterAt("abc", 3))\n', 'ur'), /"letterAt" ki position 3 text se bahar hai/);
 });
+
+test('built-in padLeft fills the left side with one letter, the same on both backends', () => {
+  assert.deepEqual(printedBoth('print(padLeft("7", 3, "0"))\nprint(padLeft("12345", 3, "0"))\n'), ['007', '12345']);
+});
+
+test('padLeft with a fill text that is not one letter stops with a friendly message', () => {
+  assert.match(errorOf('print(padLeft("7", 3, "ab"))\n'), /"padLeft" needs a fill text of exactly one letter/);
+  assert.match(errorOf('print(padLeft("7", 3, "ab"))\n', 'ur'), /"padLeft" ko ek hi harf ka fill text chahiye/);
+});

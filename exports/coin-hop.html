@@ -930,6 +930,15 @@ const DEFS = [
     }
     return s[i];
   }],
+  ['padLeft', 'sns', (g, s, n, fill) => {
+    if (!Number.isInteger(n) || n < 0) {
+      throw new MgError({ en: `"padLeft" needs a width of 0 or more, but got ${n}`, ur: `"padLeft" ko 0 ya usse zyada ki chaudai chahiye, lekin ${n} mila` });
+    }
+    if (fill.length !== 1) {
+      throw new MgError({ en: '"padLeft" needs a fill text of exactly one letter', ur: '"padLeft" ko ek hi harf ka fill text chahiye' });
+    }
+    return s.padStart(n, fill);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

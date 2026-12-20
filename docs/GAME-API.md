@@ -93,6 +93,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `log(v)`: natural logarithm (base e). v 0 ya usse kam nahi ho sakta. `log(1)` ka natija 0 hai.
 - `sliceList(l, from, to)`: list ka ek hissa nayi list mein deta hai. `from` se `to` se pehle tak ki cheezein milti hain (to wali position shamil nahi). Asal list nahi badalti.
 - `letterAt(s, i)`: text `s` ka harf position `i` par (0 se shuru). `letterAt("abc", 1)` ka matlab "b". Position text se bahar ho to error aata hai.
+- `padLeft(s, n, fill)`: text `s` ko bayen taraf se `fill` harf (ek harf) se bhar kar `n` lambai tak lata hai. `padLeft("7", 3, "0")` ka matlab "007". Agar text pehle hi `n` se lamba ho to wo waisa hi rehta hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
