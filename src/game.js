@@ -266,6 +266,7 @@ const DEFS = [
     }
     return s.split(from).join(to);
   }],
+  ['containsText', 'ss', (g, s, part) => s.includes(part)],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

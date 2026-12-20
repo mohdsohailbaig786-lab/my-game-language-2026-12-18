@@ -41,3 +41,7 @@ test('replaceText with an empty old text stops with a friendly message in both l
   assert.match(errorOf('print(replaceText("abc", "", "x"))\n'), /"replaceText" needs some text to replace, but the first part is empty/);
   assert.match(errorOf('print(replaceText("abc", "", "x"))\n', 'ur'), /"replaceText" ko woh text chahiye jo badalna hai/);
 });
+
+test('built-in containsText says yes or no, the same on both backends', () => {
+  assert.deepEqual(printedBoth('print(containsText("hello", "ell"))\nprint(containsText("hello", "xyz"))\n'), ['true', 'false']);
+});
