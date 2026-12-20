@@ -90,6 +90,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `insertAt(l, i, v)`: list ki position `i` par `v` daal deta hai, baaki items aage khisak jate hain. `i` 0 se list ke size tak ho sakta hai (size par matlab aakhir mein).
 - `swapAt(l, i, j)`: list ki do positions ki cheezein aapas mein badal deta hai. Dono positions list ke andar honi chahiye.
 - `fixed(v, digits)`: number ko itne decimal digits tak likhta hai, jaise `fixed(3.14159, 2)` ka matlab "3.14". Digits 0 se 10 ke beech hone chahiye.
+- `log(v)`: natural logarithm (base e). v 0 ya usse kam nahi ho sakta. `log(1)` ka natija 0 hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

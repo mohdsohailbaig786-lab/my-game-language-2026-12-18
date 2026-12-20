@@ -914,6 +914,10 @@ const DEFS = [
     }
     return v.toFixed(digits);
   }],
+  ['log', 'n', (g, v) => {
+    if (v <= 0) throw new MgError({ en: `"log" needs a number above 0, but got ${v}`, ur: `"log" ko 0 se bada number chahiye, lekin ${v} mila` });
+    return Math.log(v);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

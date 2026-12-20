@@ -90,3 +90,12 @@ test('fixed with digits outside 0 to 10 stops with a friendly message in both la
   assert.match(errorOf('print(fixed(1, 11))\n'), /"fixed" needs digits from 0 to 10, but got 11/);
   assert.match(errorOf('print(fixed(1, 11))\n', 'ur'), /"fixed" ko 0 se 10 tak digits chahiye, lekin 11 mila/);
 });
+
+test('built-in log gives the natural logarithm, the same on both backends', () => {
+  assert.deepEqual(printedBoth('print(log(1))\nprint(round(log(10) * 1000))\n'), ['0', '2303']);
+});
+
+test('log of 0 or less stops with a friendly message in both languages', () => {
+  assert.match(errorOf('print(log(0))\n'), /"log" needs a number above 0, but got 0/);
+  assert.match(errorOf('print(log(0))\n', 'ur'), /"log" ko 0 se bada number chahiye, lekin 0 mila/);
+});
