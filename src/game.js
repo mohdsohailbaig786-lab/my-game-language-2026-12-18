@@ -300,6 +300,12 @@ const DEFS = [
     }
     return l.slice(from, to);
   }],
+  ['letterAt', 'sn', (g, s, i) => {
+    if (!Number.isInteger(i) || i < 0 || i >= s.length) {
+      throw new MgError({ en: `"letterAt" position ${i} is outside the text (its length is ${s.length})`, ur: `"letterAt" ki position ${i} text se bahar hai (text ki length ${s.length} hai)` });
+    }
+    return s[i];
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

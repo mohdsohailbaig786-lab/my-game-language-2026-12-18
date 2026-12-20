@@ -92,6 +92,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `fixed(v, digits)`: number ko itne decimal digits tak likhta hai, jaise `fixed(3.14159, 2)` ka matlab "3.14". Digits 0 se 10 ke beech hone chahiye.
 - `log(v)`: natural logarithm (base e). v 0 ya usse kam nahi ho sakta. `log(1)` ka natija 0 hai.
 - `sliceList(l, from, to)`: list ka ek hissa nayi list mein deta hai. `from` se `to` se pehle tak ki cheezein milti hain (to wali position shamil nahi). Asal list nahi badalti.
+- `letterAt(s, i)`: text `s` ka harf position `i` par (0 se shuru). `letterAt("abc", 1)` ka matlab "b". Position text se bahar ho to error aata hai.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

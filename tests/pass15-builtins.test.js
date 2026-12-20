@@ -107,3 +107,12 @@ test('built-in sliceList gives a part of the list, the same on both backends', (
 test('sliceList with positions outside the list stops with a friendly message', () => {
   assert.match(errorOf('let l = newList()\npush(l, 1)\nprint(sliceList(l, 0, 4))\n'), /"sliceList" needs positions from 0 up to the list size \(1\)/);
 });
+
+test('built-in letterAt gives the letter at a position, the same on both backends', () => {
+  assert.deepEqual(printedBoth('print(letterAt("abc", 0))\nprint(letterAt("abc", 1))\n'), ['a', 'b']);
+});
+
+test('letterAt outside the text stops with a friendly message in both languages', () => {
+  assert.match(errorOf('print(letterAt("abc", 3))\n'), /"letterAt" position 3 is outside the text \(its length is 3\)/);
+  assert.match(errorOf('print(letterAt("abc", 3))\n', 'ur'), /"letterAt" ki position 3 text se bahar hai/);
+});
