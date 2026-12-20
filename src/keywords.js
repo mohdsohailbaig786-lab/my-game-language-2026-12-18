@@ -39,6 +39,12 @@ export const FOREIGN_WORDS = new Map([
   ['filter', wordFor("Mirza has no \"filter\". To keep only some items, use a for loop with if and push", "Mirza mein \"filter\" nahi hota. Kuch items chunne ke liye dohrao aur agar ke saath push use karein")],
   ['new', wordFor("Mirza has no \"new\". To make an empty list use newList(). A record looks like { x: 1, y: 2 }", "Mirza mein \"new\" nahi hota. Khali list ke liye newList() likhein. Record aisa dikhta hai: { x: 1, y: 2 }")],
   ['this', wordFor("Mirza has no \"this\". Give a fn the values it needs as numbers or records, like move(player, 2)", "Mirza mein \"this\" nahi hota. Fn ko jo values chahiye woh number ya record ke taur par bhejein, jaise move(player, 2)")],
+  ['random', wordFor('Mirza has no "random". For a number from 0 up to 1 use rand(), and for a whole number in a range use randInt(lo, hi)', 'Mirza mein "random" nahi hai. 0 se 1 tak number ke liye rand(), aur poore number ki range ke liye randInt(lo, hi) likhein')],
+  ['alert', wordFor('Mirza has no "alert". To show a message, use print(value), or text(message, x, y, color) on the screen', 'Mirza mein "alert" nahi hai. Message dikhane ke liye print(value) ya screen par text(message, x, y, color) likhein')],
+  ['Date', wordFor('Mirza has no "Date". To count time, use frameCount() or timerSet(name, frames)', 'Mirza mein "Date" nahi hota. Waqt ginne ke liye frameCount() ya timerSet(naam, frames) likhein')],
+  ['document', wordFor('Mirza has no "document". Draw with rect, circle, text or drawSprite, the game screen is 320 x 400', 'Mirza mein "document" nahi hota. Tasveer aur text ke liye rect, circle, text ya drawSprite likhein. Screen 320 x 400 hai')],
+  ['window', wordFor('Mirza has no "window". The game screen is 320 x 400 and the page is handled for you', 'Mirza mein "window" nahi hota. Game ki screen 320 x 400 hai, aur page ka kaam apne aap hota hai')],
+  ['require', wordFor('Mirza has no "require" and no imports. A game is one file, and every built-in is ready to use', 'Mirza mein "require" nahi hota aur import bhi nahi hote. Game ek hi file hai, aur built-in naam apne aap tayyar hain')],
 ]);
 
 // Built-in names that can also be written in a dialect (game API names stay English).

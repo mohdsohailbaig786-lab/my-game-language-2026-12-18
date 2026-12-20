@@ -43,6 +43,7 @@ import './builtins-more.test.js';
 import './telegram-hub.test.js';
 import './telegram-bot.test.js';
 import './docs-api.test.js';
+import './pass15-hints.test.js';
 
 const failed = await runAll();
 process.exit(failed ? 1 : 0);
