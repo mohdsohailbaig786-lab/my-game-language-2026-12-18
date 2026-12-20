@@ -64,3 +64,12 @@ test('randFloat with the bigger number first stops with a friendly message in bo
 test('built-in copyList makes a separate list that does not change the first one', () => {
   assert.deepEqual(printedBoth('let a = newList()\npush(a, 1)\nlet b = copyList(a)\npush(b, 2)\nprint(size(a))\nprint(size(b))\n'), ['1', '2']);
 });
+
+test('built-in insertAt puts a value in the middle and at the end, the same on both backends', () => {
+  assert.deepEqual(printedBoth('let l = newList()\npush(l, 1)\npush(l, 3)\ninsertAt(l, 1, 2)\ninsertAt(l, 3, 4)\nprint(join(l, "-"))\n'), ['1-2-3-4']);
+});
+
+test('insertAt outside the list stops with a friendly message in both languages', () => {
+  assert.match(errorOf('let l = newList()\ninsertAt(l, 2, 9)\n'), /"insertAt" position 2 is outside the list \(its size is 0\)/);
+  assert.match(errorOf('rakho l = newList()\ninsertAt(l, 2, 9)\n', 'ur'), /"insertAt" ki position 2 list se bahar hai/);
+});

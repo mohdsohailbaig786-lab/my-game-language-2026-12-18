@@ -87,6 +87,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `tan(v)`: angle v (radian mein) ka tangent. `sin` aur `cos` ki tarah kaam karta hai.
 - `randFloat(lo, hi)`: lo se hi tak koi bhi number (decimal bhi). `randInt` sirf poore number deta hai. `hi` `lo` se chhota nahi ho sakta.
 - `copyList(l)`: list ki nakal (copy) banata hai. Nakal mein push ya setAt karne se asal list nahi badalti.
+- `insertAt(l, i, v)`: list ki position `i` par `v` daal deta hai, baaki items aage khisak jate hain. `i` 0 se list ke size tak ho sakta hai (size par matlab aakhir mein).
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 

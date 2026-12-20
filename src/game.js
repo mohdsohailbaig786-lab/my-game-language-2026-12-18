@@ -273,6 +273,12 @@ const DEFS = [
     return lo + g.random() * (hi - lo);
   }],
   ['copyList', 'l', (g, l) => l.slice()],
+  ['insertAt', 'lna', (g, l, i, v) => {
+    if (!Number.isInteger(i) || i < 0 || i > l.length) {
+      throw new MgError({ en: `"insertAt" position ${i} is outside the list (its size is ${l.length})`, ur: `"insertAt" ki position ${i} list se bahar hai (list ka size ${l.length} hai)` });
+    }
+    l.splice(i, 0, v);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));
