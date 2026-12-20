@@ -1,0 +1,43 @@
+// Pass 15 built-ins: each new one runs on the VM and on the JavaScript backend, and both must print the same.
+import { test, assert } from './harness.js';
+import { createGame } from '../src/mirza.js';
+import { compileToJs } from '../src/jsbackend.js';
+import { loadJs } from '../src/jsload.js';
+import { O, getField, setField } from '../src/ops.js';
+import { MgError } from '../src/errors.js';
+import { Game } from '../src/game.js';
+
+function printedBoth(src, dialect = 'en') {
+  const vmOut = [];
+  const { game } = createGame(src, { dialect, seed: 7, onPrint: (l) => vmOut.push(l) });
+  game.start();
+
+  const jsOut = [];
+  const jsGame = new Game({ seed: 7, onPrint: (l) => jsOut.push(l) });
+  const backend = loadJs(compileToJs(src, { dialect }), { O, getField, setField, MgError }, jsGame);
+  jsGame.attach(backend);
+  jsGame.start();
+
+  assert.deepEqual(jsOut, vmOut, 'the JavaScript backend prints the same as the VM');
+  return vmOut;
+}
+
+// The friendly error a program stops with (both runs must stop the same way).
+function errorOf(src, dialect = 'en') {
+  try {
+    printedBoth(src, dialect);
+  } catch (err) {
+    if (err instanceof MgError) return err.format();
+    throw err;
+  }
+  throw new Error('the program did not stop with an error');
+}
+
+test('built-in replaceText changes every place, and prints the same on both backends', () => {
+  assert.deepEqual(printedBoth('print(replaceText("a-b-c", "-", "+"))\nprint(replaceText("aaa", "a", ""))\n'), ['a+b+c', '']);
+});
+
+test('replaceText with an empty old text stops with a friendly message in both languages', () => {
+  assert.match(errorOf('print(replaceText("abc", "", "x"))\n'), /"replaceText" needs some text to replace, but the first part is empty/);
+  assert.match(errorOf('print(replaceText("abc", "", "x"))\n', 'ur'), /"replaceText" ko woh text chahiye jo badalna hai/);
+});

@@ -884,6 +884,12 @@ const DEFS = [
     }
     return l[Math.floor(g.random() * l.length)];
   }],
+  ['replaceText', 'sss', (g, s, from, to) => {
+    if (from === '') {
+      throw new MgError({ en: '"replaceText" needs some text to replace, but the first part is empty', ur: '"replaceText" ko woh text chahiye jo badalna hai, lekin pehla hissa khali hai' });
+    }
+    return s.split(from).join(to);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

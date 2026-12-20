@@ -82,6 +82,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `between(v, lo, hi)`: `v` `lo` aur `hi` ke beech ho (dono included) to yes, warna no.
 - `sign(v)`: number ka nishan. Positive ho to 1, manfi ho to -1, aur 0 ho to 0.
 
+- `replaceText(s, old, to)`: text `s` mein `old` ki har jagah `to` likh deta hai. `replaceText("a-b-c", "-", "+")` ka matlab "a+b+c". `old` khali nahi ho sakta.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
