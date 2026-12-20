@@ -73,3 +73,11 @@ test('insertAt outside the list stops with a friendly message in both languages'
   assert.match(errorOf('let l = newList()\ninsertAt(l, 2, 9)\n'), /"insertAt" position 2 is outside the list \(its size is 0\)/);
   assert.match(errorOf('rakho l = newList()\ninsertAt(l, 2, 9)\n', 'ur'), /"insertAt" ki position 2 list se bahar hai/);
 });
+
+test('built-in swapAt swaps two items, the same on both backends', () => {
+  assert.deepEqual(printedBoth('let l = newList()\npush(l, "a")\npush(l, "b")\npush(l, "c")\nswapAt(l, 0, 2)\nprint(join(l, ""))\n'), ['cba']);
+});
+
+test('swapAt with a position outside the list stops with a friendly message', () => {
+  assert.match(errorOf('let l = newList()\npush(l, 1)\nswapAt(l, 0, 5)\n'), /"swapAt" position 5 is outside the list \(its size is 1\)/);
+});

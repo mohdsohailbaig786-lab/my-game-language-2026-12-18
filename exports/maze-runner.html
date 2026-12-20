@@ -903,6 +903,11 @@ const DEFS = [
     }
     l.splice(i, 0, v);
   }],
+  ['swapAt', 'lnn', (g, l, i, j) => {
+    index(l, i, 'swapAt');
+    index(l, j, 'swapAt');
+    [l[i], l[j]] = [l[j], l[i]];
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));
