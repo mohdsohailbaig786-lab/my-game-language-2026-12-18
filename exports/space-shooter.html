@@ -892,6 +892,10 @@ const DEFS = [
   }],
   ['containsText', 'ss', (g, s, part) => s.includes(part)],
   ['tan', 'n', (g, v) => Math.tan(v)],
+  ['randFloat', 'nn', (g, lo, hi) => {
+    if (hi < lo) throw new MgError({ en: '"randFloat" needs the smaller number first', ur: '"randFloat" ko pehle chhota number chahiye' });
+    return lo + g.random() * (hi - lo);
+  }],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

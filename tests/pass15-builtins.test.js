@@ -49,3 +49,14 @@ test('built-in containsText says yes or no, the same on both backends', () => {
 test('built-in tan gives the tangent of an angle, the same on both backends', () => {
   assert.deepEqual(printedBoth('print(tan(0))\nprint(round(tan(0.7853981633974483) * 1000))\n'), ['0', '1000']);
 });
+
+test('built-in randFloat stays inside its range and matches on both backends', () => {
+  const lines = printedBoth('for i in range(0, 20) {\n  print(randFloat(2, 3) >= 2 and randFloat(2, 3) <= 3)\n}\n');
+  assert.equal(lines.length, 20);
+  assert.ok(lines.every((l) => l === 'true'));
+});
+
+test('randFloat with the bigger number first stops with a friendly message in both languages', () => {
+  assert.match(errorOf('print(randFloat(5, 1))\n'), /"randFloat" needs the smaller number first/);
+  assert.match(errorOf('print(randFloat(5, 1))\n', 'ur'), /"randFloat" ko pehle chhota number chahiye/);
+});
