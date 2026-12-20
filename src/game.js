@@ -272,6 +272,7 @@ const DEFS = [
     if (hi < lo) throw new MgError({ en: '"randFloat" needs the smaller number first', ur: '"randFloat" ko pehle chhota number chahiye' });
     return lo + g.random() * (hi - lo);
   }],
+  ['copyList', 'l', (g, l) => l.slice()],
 ];
 
 const TABLE = new Map(DEFS.map(([name, sig, fn]) => [name, { sig, fn }]));

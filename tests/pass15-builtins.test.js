@@ -60,3 +60,7 @@ test('randFloat with the bigger number first stops with a friendly message in bo
   assert.match(errorOf('print(randFloat(5, 1))\n'), /"randFloat" needs the smaller number first/);
   assert.match(errorOf('print(randFloat(5, 1))\n', 'ur'), /"randFloat" ko pehle chhota number chahiye/);
 });
+
+test('built-in copyList makes a separate list that does not change the first one', () => {
+  assert.deepEqual(printedBoth('let a = newList()\npush(a, 1)\nlet b = copyList(a)\npush(b, 2)\nprint(size(a))\nprint(size(b))\n'), ['1', '2']);
+});

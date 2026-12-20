@@ -86,6 +86,7 @@ Timer ke liye `frameCount()` ki zaroorat nahi, `timerSet` aur `timerDone` kaafi 
 - `containsText(s, part)`: agar text `s` mein `part` ho to yes (true), warna no (false). `containsText("hello", "ell")` ka natija true hai.
 - `tan(v)`: angle v (radian mein) ka tangent. `sin` aur `cos` ki tarah kaam karta hai.
 - `randFloat(lo, hi)`: lo se hi tak koi bhi number (decimal bhi). `randInt` sirf poore number deta hai. `hi` `lo` se chhota nahi ho sakta.
+- `copyList(l)`: list ki nakal (copy) banata hai. Nakal mein push ya setAt karne se asal list nahi badalti.
 
 Ye sab naam built-in hain (`docs/LANGUAGE.md` mein reserved naamon ki list dekhein).
 
