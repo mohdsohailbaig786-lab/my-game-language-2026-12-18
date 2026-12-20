@@ -122,6 +122,17 @@ Chhote, sach mein chalne wale sudhaar. Har sudhaar ka apna commit hai, aur har e
 - `startsWith` aur `endsWith` true ya false dete hain, taake `if` ke saath seedha chalein
 - Tests ab 891 hain (`npm test`). Exports aur portal zips runtime badalne par dobara bane
 
+## Pass 15: chhote built-in aur hints
+
+Chhote, sach mein chalne wale sudhaar. Har sudhaar ka apna commit hai, aur har ek ka test ya doc line hai.
+
+- Naye built-in (tests/pass15-builtins.test.js mein har ek VM aur JS backend par chalta hai, aur galat input par dono bhasha mein error): `replaceText`, `containsText`, `letterAt`, `padLeft` (text), `tan`, `log` (numbers), `randFloat` (seeded random se decimal), `copyList`, `sliceList`, `insertAt`, `swapAt` (list), `fixed` (decimal digits). `docs/GAME-API.md` mein inki line hai
+- `sign(v)` ki line `docs/GAME-API.md` mein pehle nahi thi. Ab `tests/docs-api.test.js` har built-in ke liye check karta hai ki docs mein naam mojood ho
+- Naye hints (tests/pass15-hints.test.js): `random`, `alert`, `Date`, `document`, `window`, `require`. Har ek ka error ab seedha batata hai ki Mirza mein kya likhein. `let window = 3` jaisi normal naam wali values abhi bhi chalti hain
+- Tests ab 918 hain (`npm test`). Exports aur portal zips runtime badalne par dobara bane
+
+Abhi kami: `Date.now()` par hint nahi chalta. Parser pehle method call par ruk jata hai, is liye ek aam parser error aata hai.
+
 ## Abhi nahi hua (ya sirf kuch hissa)
 
 - Asli browser, phone aur frame rate par test. Playground page aur `exports/` ki HTML files sirf Node mein parse aur DOM stubs se test hui hain, kisi asli browser mein nahi khuli. Is project ke test environment mein asli browser ka test nahi chal saka
